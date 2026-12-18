@@ -186,7 +186,7 @@ const Home = {
       right = `<div class="end">${STOP_STATUS[v.status]}</div>${nx ? `<div class="s">${esc(nx)}</div>` : ''}`;
     } else if (v.live && v.sec != null) {
       const m = Math.round(v.sec / 60);
-      right = `<div class="m num${m < (x.walk || 0) ? ' warnc' : ''}">${m <= 0 ? '進站中' : m + '<small>分</small>'}</div><span class="tag live">即時</span>`;
+      right = m <= 0 ? `<span class="cap now">進站中</span>` : `<div class="m num${m < (x.walk || 0) ? ' warnc' : m <= 3 ? ' soon' : ''}">${m}<small>分</small></div>${m <= 3 ? '<span class="cap soon">快到站</span>' : '<span class="tag live">即時</span>'}`;
       if (v.second != null) sub += ` · 下一班 ${Math.round(v.second / 60)} 分`;
       if (v.last) sub += ' <span class="lastbus">末班車</span>';
     } else if (v.live && v.status === 1) {
@@ -273,7 +273,7 @@ const Near = {
     for (const u of g.uids) for (const it of Object.values(Near.items[u] || {})) {
       const e = Bus.read(it);
       const m = e.sec != null ? (e.sec < 60 ? '進站' : Math.round(e.sec / 60) + '分') : (STOP_STATUS[e.status] || '—');
-      out.push([e.sec == null ? 9e9 : e.sec, `<span>${esc(zh(it.RouteName))} <b>${m}</b>${e.last && e.sec != null ? '<span class="lastbus">末班</span>' : ''}</span>`]);
+      out.push([e.sec == null ? 9e9 : e.sec, `<span>${esc(zh(it.RouteName))} <b class="${e.sec != null && e.sec < 240 ? 'soon' : ''}">${m}</b>${e.last && e.sec != null ? '<span class="lastbus">末班</span>' : ''}</span>`]);
     }
     if (!out.length) {
       const rs = new Set();

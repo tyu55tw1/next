@@ -292,7 +292,7 @@ function openRoute(city, ru, dir, stop) {
         const past = k >= 0 && bi >= 0 && i < bi;
         let t;
         if (past) t = '<span class="t muted">已過站</span>';
-        else if (e && e.sec != null) { const m = Math.round((e.sec - age) / 60); t = `<span class="t">${m <= 0 ? '進站中' : m + ' 分'}</span>`; }
+        else if (e && e.sec != null) { const m = Math.round((e.sec - age) / 60); t = m <= 0 ? '<span class="t cap now">進站中</span>' : `<span class="t num${m <= 3 ? ' soon' : ''}">${m} 分</span>`; }
         else if (e && e.status) t = `<span class="t muted">${STOP_STATUS[e.status]}</span>`;
         else { const sn = schedNext(city, ru, d, s[0]); t = `<span class="t muted">${sn && sn.freq ? '約 ' + sn.freq[0] + ' 分一班' : sn && sn.at ? (sn.tomorrow ? '明 ' : '') + sn.at : sn && sn.none ? '今天沒車' : '—'}</span>`; }
         const bus = at.get(i);
@@ -425,7 +425,7 @@ function openStop(city, name, uids) {
       for (const x of rows) {
         const saved = Home.isSaved(city, x.u, x.ru, x.d);
         let right;
-        if (x.e && x.e.sec != null) right = `<div class="m num">${x.e.sec < 60 ? '進站' : Math.round(x.e.sec / 60) + '<small>分</small>'}</div>${x.e.last ? '<span class="lastbus">末班車</span>' : ''}`;
+        if (x.e && x.e.sec != null) right = `${x.e.sec < 60 ? '<span class="cap now">進站中</span>' : `<div class="m num${x.e.sec < 240 ? ' soon' : ''}">${Math.round(x.e.sec / 60)}<small>分</small></div>${x.e.sec < 240 ? '<span class="cap soon">快到站</span>' : ''}`}${x.e.last ? '<span class="lastbus">末班車</span>' : ''}`;
         else if (x.e && x.e.status) right = `<div class="end">${STOP_STATUS[x.e.status]}</div>`;
         else { const sn = schedNext(city, x.ru, x.d, x.u); right = sn && sn.freq ? `<div class="s">約每 ${sn.freq[0]} 分</div>` : sn && sn.at ? `<div class="s">時刻表 ${sn.at}</div>` : '<div class="end">—</div>'; }
         h += `<div class="card"><button class="txt" style="display:flex;gap:12px;align-items:center;text-align:left" data-act="route" data-arg="${esc([city, x.ru, x.d, x.u].join('|'))}">${busBadge(x.ro.n)}<div style="min-width:0"><b>往 ${esc(Store.toward(city, x.ru, x.d, x.u))}</b><small>${esc(x.ro.n)}</small></div></button><div class="eta">${right}</div><button class="iconbtn${saved ? ' on' : ''}" data-act="sstar" data-arg="${esc([x.u, x.ru, x.d].join('|'))}" aria-label="加到常用">${ic(saved ? 'starf' : 'star')}</button></div>`;
@@ -541,7 +541,7 @@ UI.on('goPlace', async a => {
 /* ====================== 問 AI ====================== */
 UI.on('ai', first => {
   const pg = {
-    title: '問 AI', busy: false, steps: [],
+    title: '問 AI', small: true, busy: false, steps: [],
     right: `<button class="roundbtn" data-act="aiClear" aria-label="清除對話">${ic('trash')}</button>`,
     render(body) {
       pg.el.style.display = 'flex';

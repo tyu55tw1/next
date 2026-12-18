@@ -65,11 +65,26 @@ const IC = {
   shield: '<path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/>',
   moon: '<path d="M19 14.5A7.5 7.5 0 119.5 5a6 6 0 009.5 9.5z"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+  aa: '<path d="M3 18l4.5-12L12 18M4.6 14h5.8M14 18l3-8 3 8M15 15.5h4"/>',
+  gauge: '<path d="M4 17a8 8 0 1116 0"/><path d="M12 17l4-5"/>',
+  doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
   send: '<path d="M4 12l16-7.5-6 16.5-2.5-6.5z"/>',
   key: '<circle cx="8" cy="14" r="4"/><path d="M11 11l8.5-8.5M16 6l2.5 2.5M14 8l2 2"/>',
   metro: '<rect x="5" y="3.5" width="14" height="13.5" rx="4"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/><circle cx="9" cy="14" r=".7" fill="currentColor"/><circle cx="15" cy="14" r=".7" fill="currentColor"/>',
   hsr: '<path d="M4 15.5c0-5 3.5-9.5 10-9.5h2.5c2 0 3.5 1.5 3.5 3.5v6z"/><path d="M4 15.5h16M7 19.5l2-4M17 19.5l-2-4M13.5 6v5h6.5"/>'
 };
+/** iOS 分組清單的一列：左邊彩色小圖示、中間標題（下面可有灰色說明）、右邊值，可以點的有灰色 > */
+function irow({ icon, color = 'gray', title, sub = '', value = '', act = '', arg = '', chev, cls = '' }) {
+  const tag = act ? 'button' : 'div';
+  const a = act ? ` data-act="${act}"${arg !== '' ? ` data-arg="${esc(arg)}"` : ''}` : '';
+  const c = chev === undefined ? !!act : chev;
+  return `<${tag} class="ir ${cls}"${a}>${icon ? `<span class="ii c-${color}">${ic(icon)}</span>` : ''}<span class="it"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${value !== '' ? `<span class="iv">${value}</span>` : ''}${c ? `<span class="ichev">${ic('next')}</span>` : ''}</${tag}>`;
+}
+/** iOS 開關 */
+const iswitch = (on, act, arg = '', label = '') => `<button class="isw${on ? ' on' : ''}" data-act="${act}"${arg !== '' ? ` data-arg="${esc(arg)}"` : ''} role="switch" aria-checked="${!!on}"${label ? ` aria-label="${esc(label)}"` : ''}><i></i></button>`;
+/** 一組：上面灰色小標、白色圓角群組、下面灰色說明 */
+const igroup = (head, rows, foot = '', cls = '') => `${head ? `<div class="ih">${head}</div>` : ''}<div class="ig ${cls}">${rows}</div>${foot ? `<div class="if">${foot}</div>` : ''}`;
 const ic = (n, cls = '') => `<i data-ic="${n}"${cls ? ` class="${cls}"` : ''}><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ''}</svg></i>`;
 function fillIcons(root = document) {
   $$('i[data-ic]', root).forEach(el => { if (!el.firstChild) el.innerHTML = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[el.dataset.ic] || ''}</svg>`; });

@@ -1,0 +1,335 @@
+/* 公車新版 2.3：第 24 項重做，照 iPhone 內建 App（設定、天氣、Apple 地圖）的版面。
+   放在 app.css、look.css 後面。只改外觀和排列，功能、資料、按鈕動作都沒變。
+   字級都寫成 font-size（px），字體大小設定（小／中／大）才會跟著放大縮小。 */
+:root, [data-theme="light"] {
+  --bg: #F2F2F7; --card: #FFFFFF; --card2: #FFFFFF; --ink: #000000; --ink2: #3C3C43;
+  --sec: rgba(60, 60, 67, .6); --ter: rgba(60, 60, 67, .3); --sep: rgba(60, 60, 67, .2);
+  --fill: rgba(118, 118, 128, .12); --fill2: rgba(118, 118, 128, .2); --press: #E5E5EA;
+  --blue: #007AFF; --green: #34C759; --orange: #FF9500; --red: #FF3B30; --purple: #AF52DE; --indigo: #5856D6;
+  --teal2: #30B0C7; --pink: #FF2D55; --yellow: #FFCC00; --gray: #8E8E93;
+  --teal: var(--blue); --teal-ink: var(--blue); --teal-soft: rgba(0, 122, 255, .1); --on-accent: #FFFFFF;
+  --mute: var(--sec); --line: var(--sep); --soft: var(--sep);
+  --soon: #E07800; --soon-bg: rgba(255, 149, 0, .15);
+  --navbg: rgba(249, 249, 249, .86); --chev: #C4C4C7; --thumb: #FFFFFF;
+}
+[data-theme="dark"] {
+  --bg: #000000; --card: #1C1C1E; --card2: #2C2C2E; --ink: #FFFFFF; --ink2: #EBEBF5;
+  --sec: rgba(235, 235, 245, .6); --ter: rgba(235, 235, 245, .3); --sep: rgba(84, 84, 88, .65);
+  --fill: rgba(118, 118, 128, .24); --fill2: rgba(118, 118, 128, .32); --press: #2C2C2E;
+  --blue: #0A84FF; --green: #30D158; --orange: #FF9F0A; --red: #FF453A; --purple: #BF5AF2; --indigo: #5E5CE6;
+  --teal2: #40C8E0; --pink: #FF375F; --yellow: #FFD60A; --gray: #8E8E93;
+  --teal-soft: rgba(10, 132, 255, .2); --soon: #FF9F0A; --soon-bg: rgba(255, 159, 10, .2);
+  --navbg: rgba(22, 22, 23, .86); --chev: #5A5A5E; --thumb: #636366;
+}
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: -apple-system, system-ui, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; font-size: 16px; }
+
+/* ---------- 字級層次 ---------- */
+.mute, .small.mute { color: var(--sec); }
+.small { font-size: 13px; }
+
+/* ---------- 大標題（分頁） ---------- */
+.tab { padding: 0 16px 104px; }
+.top { padding: 18px 4px 10px; align-items: flex-end; }
+.top h1 { font-size: 34px; font-weight: 700; letter-spacing: .2px; line-height: 1.2; }
+.top .greet { font-size: 13px; color: var(--sec); margin-bottom: 2px; }
+.top .roundbtn { width: 36px; height: 36px; border: 0 !important; background: var(--fill); color: var(--blue); margin-bottom: 4px; }
+.top .roundbtn i { width: 20px; height: 20px; }
+.busart { display: none; }
+
+/* 往下捲：上面出現置中的小標題 */
+.navsm { position: absolute; left: 0; right: 0; top: 0; height: 46px; z-index: 6; display: flex; align-items: center; justify-content: center;
+  background: var(--navbg); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: .5px solid var(--sep); opacity: 0; transform: translateY(-4px); transition: opacity .18s, transform .18s; pointer-events: none; }
+.navsm.on { opacity: 1; transform: none; }
+.navsm b { font-size: 17px; font-weight: 600; }
+
+/* ---------- 疊上來的頁 ---------- */
+.page { background: var(--bg); }
+.pagetop { min-height: 46px; padding: 4px 8px; gap: 4px; border-bottom: .5px solid transparent; transition: border-color .18s, background .18s; }
+.page.scrolled .pagetop { border-bottom-color: var(--sep); background: var(--navbg); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+.pagetop .back { color: var(--blue); font-size: 17px; font-weight: 400; gap: 0; padding: 6px 4px; }
+.pagetop .back i { width: 24px; height: 24px; }
+.pagetop .back svg { stroke-width: 2.4; }
+.pagetop .title { font-size: 17px; font-weight: 600; transition: opacity .18s; }
+.page.lt-on .pagetop .title { opacity: 0; }
+.page.lt-on.small .pagetop .title { opacity: 1; }
+.pagetop .roundbtn, .pagetop .iconbtn { width: 36px; height: 36px; border: 0 !important; background: transparent; color: var(--blue); }
+.page .body { padding: 0 16px 48px; }
+.lt { font-size: 34px; font-weight: 700; line-height: 1.2; margin: 2px 4px 14px; letter-spacing: .2px; }
+
+/* ---------- 區段標題 ---------- */
+.sect { margin: 26px 4px 8px; align-items: baseline; }
+.sect h3 { font-size: 22px; font-weight: 700; }
+.sect small { font-size: 13px; color: var(--sec); }
+.lbl { font-size: 13px; color: var(--sec); margin: 22px 16px 7px; }
+.hint { font-size: 13px; color: var(--sec); }
+
+/* ---------- iOS 分組清單（新的 .ig/.ir 和舊的 .box/.row/.kv 一起） ---------- */
+.ih { font-size: 13px; color: var(--sec); margin: 24px 16px 7px; }
+.ig, .box { background: var(--card); border: 0 !important; border-radius: 12px; overflow: hidden; margin: 0 0 4px; padding: 0; box-shadow: none; }
+.box { margin-bottom: 18px; }
+.ig.pad { padding: 12px 16px; }
+.ig.pad .chips { margin: 0; }
+.ig.pad .seg { margin: 0; }
+.if { font-size: 13px; color: var(--sec); margin: 7px 16px 0; line-height: 1.45; }
+.ig + .ig { margin-top: 18px; }
+.ir { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 16px; position: relative; text-align: left; color: var(--ink); background: none; }
+.ir + .ir::before, .row + .row::before, .kv + .kv::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--sep); }
+.ir + .ir:has(.ii)::before { left: 58px; }
+.row + .row:has(> i[data-ic]:first-child)::before { left: 58px; }
+.ir.col { flex-direction: column; align-items: stretch; gap: 4px; }
+.ii { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: #fff; flex: none; background: var(--gray); }
+.ii i[data-ic] { width: 18px; height: 18px; }
+.ii svg.ic { stroke-width: 2.2; }
+.c-blue { background: var(--blue); } .c-green { background: var(--green); } .c-orange { background: var(--orange); } .c-red { background: var(--red); }
+.c-purple { background: var(--purple); } .c-indigo { background: var(--indigo); } .c-teal { background: var(--teal2); } .c-gray { background: var(--gray); }
+.c-pink { background: var(--pink); } .c-yellow { background: var(--yellow); }
+.it { flex: 1; min-width: 0; }
+.it b { display: block; font-size: 16px; font-weight: 400; line-height: 1.3; }
+.it small { display: block; font-size: 13px; color: var(--sec); margin-top: 2px; line-height: 1.35; }
+.iv { color: var(--sec); font-size: 16px; text-align: right; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.ichev { color: var(--chev); display: inline-flex; flex: none; margin-left: -4px; }
+.ichev i[data-ic] { width: 14px; height: 14px; }
+.ichev svg.ic { stroke-width: 3; }
+.ilink { color: var(--blue); }
+.ilink.dim { color: var(--sec); }
+.ir.act .ichev { display: none; }
+.iinput { width: 74px; height: 32px !important; padding: 0 8px !important; text-align: right; font-size: 16px; border: 0 !important; background: var(--fill) !important; border-radius: 8px !important; color: var(--ink); }
+.iselect { width: auto !important; max-width: 190px; height: 32px !important; border: 0 !important; background: transparent !important; color: var(--sec); font-size: 16px; padding: 0 !important; text-align: right; }
+
+/* iOS 開關 */
+.isw { position: relative; width: 51px; height: 31px; border-radius: 999px; background: var(--fill2); flex: none; transition: background .2s; }
+.isw i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06); transition: transform .2s; }
+.isw.on { background: var(--green); }
+.isw.on i { transform: translateX(20px); }
+
+/* 舊的清單列：一樣變成 iOS 的列 */
+.row { position: relative; padding: 10px 16px; min-height: 48px; gap: 12px; border-bottom: 0 !important; }
+.row .txt b { font-size: 16px; font-weight: 400; }
+.row .txt small { font-size: 13px; color: var(--sec); }
+.row > i[data-ic]:first-child { width: 30px; height: 30px; border-radius: 7px; padding: 6px; color: #fff; background: var(--gray); }
+.row > i[data-ic]:first-child svg { stroke-width: 2.2; }
+.row > i[data-ic="bus"]:first-child { background: var(--teal2); }
+.row > i[data-ic="train"]:first-child, .row > i[data-ic="hsr"]:first-child, .row > i[data-ic="school"]:first-child { background: var(--indigo); }
+.row > i[data-ic="metro"]:first-child { background: var(--purple); }
+.row > i[data-ic="pin"]:first-child, .row > i[data-ic="bell"]:first-child { background: var(--red); }
+.row > i[data-ic="starf"]:first-child, .row > i[data-ic="star"]:first-child { background: var(--yellow); }
+.row > i[data-ic="home"]:first-child { background: var(--orange); }
+.row > i[data-ic="search"]:first-child, .row > i[data-ic="upload"]:first-child { background: var(--gray); }
+.row > i[data-ic="key"]:first-child { background: var(--blue); }
+.row > i[data-ic="next"], .card > i[data-ic="next"] { width: 14px; height: 14px; color: var(--chev); }
+.row > i[data-ic="next"] svg, .card > i[data-ic="next"] svg { stroke-width: 3; }
+button.row:not(:has(> i[data-ic="next"]))::after { content: ""; flex: none; width: 8px; height: 13px; margin-left: 2px; background: var(--chev);
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat;
+  mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat; }
+.kv { position: relative; padding: 12px 16px; border-bottom: 0 !important; font-size: 16px; min-height: 48px; }
+.kv span:last-child { color: var(--sec); }
+.box h4 { font-size: 13px; color: var(--sec); font-weight: 400; margin: 12px 16px 4px; }
+.box > .row.mute { color: var(--sec); }
+button.ir:active, button.row:active, button.card:active, .row[data-act]:active { background: var(--press); }
+
+/* ---------- 站牌卡：連在一起的卡片變成一組 ---------- */
+.card { border: 0 !important; box-shadow: none !important; border-radius: 0; margin: 0; padding: 12px 16px; min-height: 68px; gap: 12px; position: relative; background: var(--card); }
+.card.tra, [data-theme="dark"] .card.tra { background: var(--card); }
+.card + .card::before { content: ""; position: absolute; top: 0; right: 0; left: 72px; height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--sep); }
+.card:not(:has(> .badge)) + .card:not(:has(> .badge))::before { left: 16px; }
+.card:not(.card + .card) { border-top-left-radius: 12px; border-top-right-radius: 12px; }
+.card:not(:has(+ .card)) { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; margin-bottom: 16px; }
+.card .txt b { font-size: 17px; font-weight: 600; }
+.card .txt small { font-size: 13px; color: var(--sec); margin-top: 1px; }
+button.card:not(:has(> i[data-ic="next"]))::after { content: ""; flex: none; width: 8px; height: 13px; margin-left: -2px; background: var(--chev);
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat;
+  mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat; }
+.card .iconbtn { color: var(--chev); }
+.card .iconbtn.on { color: var(--yellow); }
+
+/* 到站時間：大的粗數字，快到站用顏色和膠囊 */
+.card .eta { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.card .eta .m { font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: -.5px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.card .eta .m small { font-size: 14px; font-weight: 600; color: var(--sec); margin-left: 2px; letter-spacing: 0; }
+.card .eta .m.soon { color: var(--soon); }
+.card .eta .m.soon small { color: var(--soon); }
+.card .eta .m.warnc, .card .eta .m.warnc small { color: var(--red); }
+.card .eta .end { font-size: 15px; font-weight: 600; color: var(--sec); }
+.card .eta .s { font-size: 12px; color: var(--sec); }
+.cap { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; line-height: 1.3; }
+.cap.soon { background: var(--soon-bg); color: var(--soon); }
+.cap.now { background: var(--red); color: #fff; font-size: 15px; padding: 6px 12px; }
+.tag { font-size: 12px; font-weight: 600; padding: 0; border-radius: 0; line-height: 1.3; margin-top: 0; background: none !important; }
+.tag.live { color: var(--green) !important; }
+.tag.live::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 4px; vertical-align: 1px; }
+.tag.tt { color: var(--sec); }
+.mini { gap: 6px; margin-top: 6px; }
+.mini span { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--fill); color: var(--ink2); }
+.mini span b { color: var(--ink); font-weight: 700; }
+.mini span b.soon { color: var(--soon); }
+.lastbus { border-radius: 999px; padding: 1px 7px; font-size: 11px; background: var(--red); }
+
+/* 路線號碼牌 */
+.badge { border: 0 !important; border-radius: 10px; min-width: 44px; height: 44px; font-size: 15px; font-weight: 700; }
+.badge.sm { min-width: 38px; height: 28px; border-radius: 8px; font-size: 13px; }
+.badge.tra { background: var(--indigo); } .badge.mrt { background: var(--blue); } .badge.org { background: var(--orange); } .badge.red { background: var(--red); }
+.badge.grn { background: var(--green); } .badge.blu { background: var(--blue); } .badge.gry { background: var(--gray); } .badge.pur { background: var(--purple); } .badge.pnk { background: var(--pink); }
+
+/* ---------- 首頁大卡（像天氣、地圖的大卡片） ---------- */
+.hero, [data-theme="dark"] .hero { background: var(--card); color: var(--ink); border: 0 !important; border-radius: 20px; padding: 16px 18px 16px; margin: 4px 0 8px; box-shadow: none; }
+.hero .cap, [data-theme="dark"] .hero .cap { all: unset; display: block; font-size: 13px; font-weight: 600; color: var(--blue); }
+.hero .what { font-size: 17px; font-weight: 600; margin-top: 8px; }
+.hero .row { padding: 0; min-height: 0; margin: 10px 0 14px; }
+.hero .row + .row::before { display: none; }
+.hero .big { font-size: 64px; font-weight: 700; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
+.hero .big small { font-size: 17px; font-weight: 600; color: var(--sec); letter-spacing: 0; margin-left: 4px; }
+.hero .side { border-left: 0 !important; padding-left: 12px; font-size: 15px; color: var(--ink2); opacity: 1; gap: 6px; }
+.hero .side i { color: var(--sec); }
+.hero .btns { gap: 10px; }
+.hero .btns button { height: 44px; border-radius: 12px; font-size: 15px; font-weight: 600; border: 0 !important; box-shadow: none !important; }
+.hero .btns .b2, [data-theme="dark"] .hero .b2 { background: var(--blue); color: #fff; }
+.hero .btns .b1, [data-theme="dark"] .hero .b1 { background: var(--fill); color: var(--blue); }
+.hero.setup, [data-theme="dark"] .hero.setup { background: var(--card); }
+.hero.setup .cap { color: var(--orange) !important; }
+.hero.setup p { font-size: 15px; color: var(--sec); }
+
+/* 狀態提示 */
+.status, .status.warn, .loadcard { border: 0 !important; border-radius: 12px; background: var(--card); padding: 12px 14px; margin: 0 0 12px; box-shadow: none; gap: 12px; font-size: 15px; }
+.status small, .loadcard small { font-size: 13px; color: var(--sec); }
+.status > i[data-ic] { color: var(--blue); }
+.status.warn > i[data-ic] { color: var(--orange); }
+.empty { border: 0 !important; background: var(--card); border-radius: 12px; color: var(--sec); font-size: 15px; padding: 24px 16px; }
+.intro { border: 0 !important; background: var(--card); border-radius: 12px; font-size: 13px; color: var(--sec); }
+
+/* ---------- 按鈕：主要藍底白字、次要淡灰底藍字 ---------- */
+.btn { height: 50px; border-radius: 12px; font-size: 17px; font-weight: 600; padding: 0 20px; border: 0 !important; box-shadow: none !important; gap: 6px; }
+.btn.main { background: var(--blue); color: #fff; }
+.btn.ghost { background: var(--fill); color: var(--blue); }
+.btn.sm { height: 34px; border-radius: 999px; font-size: 15px; padding: 0 14px; }
+.btn.main.big { height: 50px; font-size: 17px; }
+.btn i[data-ic] { width: 20px; height: 20px; }
+.lnk, .tipline { color: var(--blue); font-weight: 400; font-size: 15px; }
+.roundbtn { border: 0 !important; background: var(--fill); color: var(--blue); }
+.roundbtn.on { color: var(--orange); }
+.iconbtn { color: var(--blue); }
+.swapbtn { color: var(--blue); }
+
+/* 選項、分段 */
+.chip, .chip.sm { height: 34px; border: 0 !important; border-radius: 999px; background: var(--fill); color: var(--ink); font-size: 15px; font-weight: 500; padding: 0 14px; }
+.chip.on { background: var(--blue); color: #fff; }
+.chip.sm { font-size: 14px; height: 30px; padding: 0 12px; }
+.ig .chip, .box .chip { background: var(--fill); }
+.ig .chip.on, .box .chip.on { background: var(--blue); color: #fff; }
+.seg, [data-theme="dark"] .seg { background: var(--fill); border: 0 !important; border-radius: 9px; padding: 2px; }
+.seg button { height: 32px; border-radius: 7px; font-size: 14px; font-weight: 500; color: var(--ink); }
+.seg button.on { background: var(--thumb); color: var(--ink); font-weight: 600; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+.days button { border: 0 !important; background: var(--fill); border-radius: 8px; font-size: 14px; }
+.days button.on { background: var(--blue); color: #fff; }
+
+/* 輸入框、搜尋 */
+input, select, textarea { border: 0 !important; background: var(--fill); border-radius: 10px; font-size: 16px; color: var(--ink); }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 2px var(--blue); }
+.searchrow { gap: 10px; margin: 4px 0 18px; }
+.searchbox, [data-theme="dark"] .searchbox { height: 40px; border: 0 !important; border-radius: 10px; background: var(--fill); color: var(--sec); padding: 0 10px; gap: 6px; font-size: 17px; }
+.searchbox i[data-ic] { width: 18px; height: 18px; }
+.aibtn, [data-theme="dark"] .aibtn { height: 40px; border: 0 !important; border-radius: 10px; background: rgba(175, 82, 222, .14); color: var(--purple); font-size: 15px; font-weight: 600; padding: 0 12px; }
+.sbox, .sbox.hot { height: 40px; border: 0 !important; border-radius: 10px; background: var(--fill); padding: 0 4px 0 10px; }
+.sbox.hot { box-shadow: 0 0 0 2px var(--blue); }
+.sbox input { height: 38px; background: none !important; box-shadow: none !important; }
+.sbox .go { color: var(--blue); font-weight: 600; font-size: 16px; }
+.odf { border: 0 !important; background: var(--card); border-radius: 12px; }
+.odf small { font-size: 13px; color: var(--sec); }
+.odf b { font-size: 20px; font-weight: 700; }
+.tile { border: 0 !important; background: var(--card); border-radius: 12px; font-size: 16px; font-weight: 600; }
+.chiprow > .lb { font-size: 15px; color: var(--sec); }
+
+/* ---------- 下方分頁列：線條圖示＋小字，選中變藍 ---------- */
+.nav, [data-theme="dark"] .nav { left: 0; right: 0; bottom: 0; height: 58px; border: 0 !important; border-top: .5px solid var(--sep) !important; border-radius: 0;
+  background: var(--navbg); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: none !important; padding: 0 0 2px; }
+.nav button { height: 54px; gap: 2px; font-size: 10.5px; font-weight: 500; color: var(--gray); border-radius: 0; background: none !important; border: 0 !important; }
+.nav button i { width: 26px; height: 26px; }
+.nav button svg.ic { stroke-width: 1.7; }
+.nav button.on { color: var(--blue); font-weight: 500; }
+
+/* ---------- 路線即時（公車到哪站） ---------- */
+.rhead { margin: 4px 0 14px; }
+.rhead b { font-size: 28px; font-weight: 700; }
+.rhead small { font-size: 13px; color: var(--sec); }
+.yours, [data-theme="dark"] .yours { border: 0 !important; background: var(--teal-soft); border-radius: 12px; padding: 12px 14px; }
+.yours b { font-size: 16px; font-weight: 600; }
+.yours span { color: var(--blue); font-size: 14px; font-weight: 600; }
+.strip { background: var(--card); border-radius: 12px; padding: 4px 0; margin-top: 8px; }
+.stop { border: 0 !important; border-radius: 0; min-height: 54px; padding-right: 16px; }
+.stop::before { background: var(--blue); width: 4px; left: 25px; }
+.stop.past::before { background: var(--fill2); }
+.stop .dot { border-color: var(--blue); border-width: 3px; width: 20px; height: 20px; margin-top: -10px; left: 17px; background: var(--card); }
+.stop.past .dot { border-color: var(--fill2); }
+.stop .nm { font-size: 16px; }
+.stop .t { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stop .t.soon { color: var(--soon); }
+.stop .t.cap.now { font-size: 13px; padding: 3px 10px; }
+.stop .t.muted { color: var(--sec); font-weight: 400; font-size: 13px; }
+.stop.mine, [data-theme="dark"] .stop.mine { background: var(--teal-soft); }
+.stop.mine .nm { font-weight: 700; }
+.stop.mine .t { color: var(--blue); }
+.stop.mine .t.soon { color: var(--soon); }
+.stop .busic { border: 0 !important; background: var(--orange); box-shadow: 0 0 0 3px var(--card); }
+.pill { background: var(--orange); }
+.subsw .chip { height: 32px; font-size: 14px; }
+.tstrip { background: var(--card); border-radius: 12px; }
+.tstrip .stop { border-bottom: 0 !important; }
+.tstrip .stop + .stop { box-shadow: inset 0 .5px 0 var(--sep); }
+.tnow, .tbanner { border: 0 !important; border-radius: 12px; background: var(--card); font-size: 16px; }
+.tbanner { background: var(--soon-bg); }
+.tbanner b { color: var(--soon); }
+.tbanner.ok { background: var(--teal-soft); }
+.tbanner.ok b { color: var(--blue); }
+.fold { border: 0 !important; background: var(--fill); color: var(--blue); border-radius: 999px; font-size: 14px; }
+.tupd { font-size: 13px; color: var(--sec); }
+.train .tm { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.delay { color: var(--soon); }
+.ontime { color: var(--green); }
+
+/* ---------- 路線規劃 ---------- */
+.plan, .pcard, [data-theme="dark"] .plan { border: 0 !important; border-radius: 14px; background: var(--card); padding: 14px 16px; margin-bottom: 12px; }
+.pcard.on { box-shadow: 0 0 0 2px var(--blue) !important; }
+.plan .ph b { font-size: 24px; font-weight: 700; }
+.plan .steps { font-size: 14px; color: var(--sec); }
+.phead b { font-size: 34px; font-weight: 700; }
+.phead span { font-size: 17px; color: var(--sec); }
+.ptl { background: var(--card); border-radius: 14px; padding: 16px 14px 2px; }
+.ptxt b { font-size: 16px; font-weight: 600; }
+.ptxt small { font-size: 13px; color: var(--sec); }
+.ptag { font-size: 12px; }
+.leg.k-bus, .k-bus .pdot, .pstep.k-bus::before { background: var(--teal2) !important; }
+.map, .wmapbox { border: 0 !important; border-radius: 12px; }
+
+/* ---------- 問 AI ---------- */
+.msg { font-size: 16px; border-radius: 18px; }
+.msg.me { background: var(--blue); color: #fff; }
+.msg.ai, [data-theme="dark"] .msg.ai { background: var(--card); border: 0 !important; }
+.askbar { background: var(--navbg); border-top: .5px solid var(--sep) !important; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.askbar input { border: 0 !important; background: var(--fill); height: 40px; border-radius: 999px; box-shadow: none; }
+.askbar .btn { height: 40px; font-size: 16px; padding: 0 18px; }
+
+/* ---------- 底部彈出、提示 ---------- */
+.sheetbg { background: rgba(0, 0, 0, .3); }
+.sheet, [data-theme="dark"] .sheet { background: var(--bg); border: 0 !important; border-radius: 14px 14px 0 0; padding-top: 6px; }
+@media (min-width: 720px) { .sheet { border-radius: 14px; } }
+.sheet .grab { width: 36px; height: 5px; background: var(--fill2); margin: 4px auto 12px; }
+.sheet h2 { font-size: 20px; font-weight: 700; }
+.sheet .sbox { background: var(--fill); }
+.sheethead .roundbtn { width: 30px; height: 30px; background: var(--fill); color: var(--sec); }
+.sheethead .roundbtn i { width: 16px; height: 16px; }
+.toast { background: rgba(30, 30, 30, .88); color: #fff; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 15px; }
+.qpill { border: 0 !important; background: var(--navbg); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.qpill b .num { color: var(--blue); }
+.prog { background: var(--fill); }
+.prog div { background: var(--blue); }
+.spin { border-color: var(--fill2); border-top-color: var(--blue); }
+.skel { background: linear-gradient(90deg, var(--fill) 0%, var(--card) 50%, var(--fill) 100%); background-size: 200% 100%; }
+
+/* 字體大小按鈕在分組裡 */
+.ig .ts-seg { margin: 0; }
+
+@media (min-width: 720px) {
+  #main { border-right: .5px solid var(--sep) !important; }
+  .navsm { right: 0; }
+}

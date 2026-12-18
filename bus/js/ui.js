@@ -18,6 +18,7 @@ const UI = {
     t.el = $('#tab-' + tab);
     t.show();
     fillIcons(t.el);
+    LT.tab();
   },
   /** 疊一頁上去。page = { key, title, render(body, page), hide(), show(), back } */
   push(page, { deep = false } = {}) {
@@ -29,6 +30,8 @@ const UI = {
     el.innerHTML = `<div class="pagetop"><button class="back" data-act="back">${ic('back')}<span>${esc(page.backText || '返回')}</span></button><div class="title">${esc(page.title || '')}</div>${page.right || '<span class="sp"></span>'}</div><div class="body"></div>`;
     page.el = el;
     page.body = $('.body', el);
+    if (page.title && !page.small) LT.page(page);   // iOS 大標題：往下捲縮成上面置中的小標題
+    else el.classList.add('lt-off');
     $('#stack').appendChild(el);
     $('#sidehint').hidden = true;
     UI.stack.push(page);
@@ -52,7 +55,7 @@ const UI = {
   top() { return UI.stack[UI.stack.length - 1]; },
   pauseTab() { const t = UI.tabs[UI.tab]; if (t && t.hide) t.hide(); },
   resumeTab() { const t = UI.tabs[UI.tab]; if (t && t.show) t.show(); },
-  setTitle(page, title) { page.title = title; const t = $('.title', page.el); if (t) t.textContent = title; },
+  setTitle(page, title) { page.title = title; const t = $('.title', page.el); if (t) t.textContent = title; const l = $('.lt', page.el); if (l) l.textContent = title; },
   sheet(html, mount) {
     const s = $('#sheet');
     s.innerHTML = '<div class="grab"></div>' + html;
@@ -76,6 +79,41 @@ const UI = {
     if (UI.stack.length) { UI.pop(); return true; }
     if (UI.tab !== 'home') { UI.go('home'); return true; }
     return false;
+  }
+};
+
+/* iOS 大標題：每頁最上面是大標題，往下捲到大標題看不到時，上面的列出現置中的小標題 */
+const LT = {
+  /** 分頁（常用、附近…）：大標題是 .top 裡的 h1，小標題列是 #navsm */
+  tab() {
+    const t = $('#tab-' + UI.tab), bar = $('#navsm');
+    if (!t || !bar) return;
+    if (!t.ltBound) { t.ltBound = true; t.addEventListener('scroll', LT.tab, { passive: true }); }
+    const h1 = $('.top h1', t);
+    const on = !!h1 && h1.offsetHeight > 0 && t.scrollTop > h1.offsetTop + h1.offsetHeight - 8;
+    $('b', bar).textContent = h1 ? h1.textContent : '';
+    bar.classList.toggle('on', on);
+    t.classList.toggle('scrolled', t.scrollTop > 2);
+  },
+  /** 疊上來的頁：在內容最上面放大標題，頁面重畫時自己補回去 */
+  page(page) {
+    const body = page.body, el = page.el;
+    el.classList.add('lt-on');
+    const put = () => {
+      if (body.firstElementChild && body.firstElementChild.classList.contains('lt')) return;
+      const h = document.createElement('h1');
+      h.className = 'lt';
+      h.textContent = page.title || '';
+      body.prepend(h);
+    };
+    put();
+    new MutationObserver(put).observe(body, { childList: true });
+    const on = () => {
+      const h = $('.lt', body);
+      el.classList.toggle('small', !!h && h.offsetHeight > 0 && body.scrollTop > h.offsetTop + h.offsetHeight - 8);
+      el.classList.toggle('scrolled', body.scrollTop > 2);
+    };
+    body.addEventListener('scroll', on, { passive: true });
   }
 };
 

@@ -50,16 +50,17 @@ function openReminders() {
       let h = '';
       if (!Native.notifyOk()) h += `<div class="status warn">${ic('bell')}<div style="flex:1"><b>通知還沒打開</b><small>不打開就收不到提醒</small></div><button class="btn sm main" data-act="askNotify">打開</button></div>`;
       if (!Native.batteryOk()) h += `<div class="status warn">${ic('shield')}<div style="flex:1"><b>建議把電池設成「不限制」</b><small>手機省電時，提醒可能晚幾分鐘</small></div><button class="btn sm ghost" data-act="openBattery">設定</button></div>`;
-      h += `<p class="small mute">提醒時段開始前約 15 分鐘，手機會叫醒 App 開始盯車；時段結束就停。不用精準鬧鐘，所以時段開始可能晚一兩分鐘，請把時段設早一點。</p>`;
-      h += `<div class="box">${l.length ? l.map(r => {
+      h += `<p class="if" style="margin-top:0">提醒時段開始前約 15 分鐘，手機會叫醒 App 開始盯車；時段結束就停。不用精準鬧鐘，所以時段開始可能晚一兩分鐘，請把時段設早一點。</p>`;
+      h += igroup('', l.length ? l.map(r => {
         const s = st[r.id] || {};
         const title = r.kind === 'tra' ? `台鐵 ${r.trainType || ''} ${r.trainNo} 次（${r.stationName}）` : `${r.last ? '末班車 ' : ''}${r.routeName} · ${r.stopName}`;
-        return `<div class="row">${ic(r.kind === 'tra' ? 'train' : 'bus')}<div class="txt"><b>${esc(title)}</b><small>${esc(Rem.desc(r))}${s.done ? ' · 這次已處理' : ''}</small></div>
-          <button class="chip${r.on !== false ? ' on' : ''}" data-act="remOn" data-arg="${esc(r.id)}">${r.on !== false ? '開' : '關'}</button><button class="iconbtn" data-act="remDel" data-arg="${esc(r.id)}" aria-label="刪除">${ic('trash')}</button></div>`;
-      }).join('') : '<div class="row mute">還沒有提醒</div>'}</div>
-        <button class="btn main wide" data-act="remNewBus">${ic('plus')}每天的該出門提醒</button><div style="height:10px"></div>
-        <button class="btn ghost wide" data-act="remNewLast">${ic('plus')}末班車提醒</button><div style="height:10px"></div>
-        <button class="btn ghost wide" data-act="remNewTra">${ic('plus')}每天的台鐵誤點提醒</button>`;
+        return `<div class="ir"><span class="ii c-${r.kind === 'tra' ? 'indigo' : r.last ? 'red' : 'teal'}">${ic(r.kind === 'tra' ? 'train' : 'bus')}</span><span class="it"><b>${esc(title)}</b><small>${esc(Rem.desc(r))}${s.done ? ' · 這次已處理' : ''}</small></span>
+          ${iswitch(r.on !== false, 'remOn', r.id, '開關這個提醒')}<button class="iconbtn" data-act="remDel" data-arg="${esc(r.id)}" aria-label="刪除">${ic('trash')}</button></div>`;
+      }).join('') : '<div class="ir"><span class="it"><b class="mute">還沒有提醒</b></span></div>');
+      h += igroup('新增提醒',
+        irow({ icon: 'plus', color: 'teal', title: '每天的該出門提醒', act: 'remNewBus' }) +
+        irow({ icon: 'plus', color: 'red', title: '末班車提醒', act: 'remNewLast' }) +
+        irow({ icon: 'plus', color: 'indigo', title: '每天的台鐵誤點提醒', act: 'remNewTra' }));
       pg.body.innerHTML = h;
       fillIcons(pg.body);
     },
@@ -139,36 +140,43 @@ function openSettings() {
       const b = Native.budget();
       let h = '';
       if (isDemo()) h += `<div class="status warn">${ic('spark')}<div style="flex:1"><b>現在是示範模式</b><small>畫面上的資料都是假的</small></div>${NB ? '<button class="btn sm ghost" data-act="demoOff">關掉</button>' : ''}</div>`;
-      h += `<div class="sect"><h3>金鑰</h3><small>只存在這支手機，有加密</small></div><div class="box">
-        <div class="kv"><span>TDX Client ID</span><span>${esc(sec.tdx_id || '沒填')}</span></div>
-        <div class="kv"><span>TDX Client Secret</span><span>${esc(sec.tdx_secret || '沒填')}</span></div>
-        <div class="kv"><span>Gemini API Key（問 AI）</span><span>${esc(sec.gemini || '沒填')}</span></div>
-        <div class="kv"><button class="btn sm main" data-act="editKeys">${ic('key')}填寫或修改</button><span></span></div>
-        <div class="kv"><span class="small mute">還沒有金鑰？</span><span><button class="chip" data-act="openUrl" data-arg="https://tdx.transportdata.tw/register">申請 TDX</button> <button class="chip" data-act="openUrl" data-arg="https://aistudio.google.com/apikey">申請 Gemini</button></span></div></div>
-        <div class="sect"><h3>我的地點</h3></div><div class="box">
-        <div class="kv"><span>${ic('home')} 家</span><span><button class="chip" data-act="setPlace" data-arg="home">${esc(pl.home ? pl.home.name : '設定')}</button></span></div>
-        <div class="kv"><span>${ic('school')} 公司／學校</span><span><button class="chip" data-act="setPlace" data-arg="school">${esc(pl.school ? pl.school.name : '設定')}</button></span></div>
-        <div class="kv"><span>走到站牌預設幾分鐘</span><span><input id="cWalk" type="number" min="0" max="60" value="${cfg.walk}" style="width:80px"></span></div></div>
-        <div class="sect"><h3>縣市</h3><small>公車資料要下載哪些縣市</small></div><div class="chips">${CITIES.map(([c, n]) => `<button class="chip${cfg.cities.includes(c) ? ' on' : ''}" data-act="city" data-arg="${c}">${n}</button>`).join('')}</div>
-        <div class="sect"><h3>時刻表和站牌</h3><small>先下載，打開時先用時刻表</small></div><div class="box">
-        ${cfg.cities.map(c => `<div class="kv"><span>${esc(cityName(c))}公車</span><span>${age(`bus_${c}.json`)}</span></div>`).join('')}
-        <div class="kv"><span>台鐵、高鐵車站</span><span>${age('tra_stations.json')}</span></div>
-        <div class="kv"><span>今天的台鐵時刻表</span><span>${files.some(f => f.name === `tra_day_${ymd()}.json`) ? '已存在手機' : '打開火車頁會自動下載'}</span></div>
-        ${DL.running ? `<div class="prog"><div style="width:${Math.round(DL.done / Math.max(1, DL.total) * 100)}%"></div></div><div class="small mute">${esc(DL.label)}（一分鐘最多查 5 次，約需 ${Math.ceil((DL.total - DL.done) / 4)} 分鐘）</div>` : (DL.label ? `<div class="small mute" style="padding-top:6px">${esc(DL.label)}</div>` : '')}
-        <div class="kv"><button class="btn sm main" data-act="dlAll" ${DL.running ? 'disabled' : ''}>${ic('download')}全部下載／更新</button><span><button class="chip${cfg.autoUpdate ? ' on' : ''}" data-act="autoUp">每 3 天自動更新</button></span></div></div>
-        <div class="sect"><h3>提醒</h3></div><div class="box"><button class="row" data-act="reminders">${ic('bell')}<div class="txt"><b>該出門、台鐵誤點提醒</b><small>${Rem.list().length} 個 · 通知${Native.notifyOk() ? '已打開' : '還沒打開'} · 電池${Native.batteryOk() ? '不限制' : '有限制'}</small></div>${ic('next')}</button>
-        <div class="kv"><span>台鐵晚幾分以上通知</span><span><input id="cTh" type="number" min="1" max="60" value="${cfg.threshold}" style="width:80px"></span></div></div>
-        <div class="sect"><h3>外觀</h3></div><div class="seg">${[['auto', '跟著手機'], ['light', '白天'], ['dark', '晚上']].map(([k, n]) => `<button class="${cfg.theme === k ? 'on' : ''}" data-act="theme" data-arg="${k}">${n}</button>`).join('')}</div>
-        <div class="sect"><h3>字體大小</h3><small>四個 App 各自記住</small></div><div data-textsize></div>
-        <div class="sect"><h3>回報問題</h3></div><div class="box"><button class="row" data-act="report">${ic('upload')}<div class="txt"><b>一鍵複製原始資料</b><small>版本、這一頁、最近幾次交通部給的原始資料，複製後直接貼給我</small></div>${ic('next')}</button></div>
-        <div class="sect"><h3>備份</h3><small>常用站牌、地點、提醒、設定（不含金鑰）</small></div><div class="box"><div class="kv"><button class="btn sm ghost" data-act="bkOut">${ic('upload')}匯出</button><span><button class="btn sm ghost" data-act="bkIn">${ic('download')}匯入</button></span></div></div>
-        <div class="sect"><h3>其他</h3></div><div class="box">
-        <div class="kv"><span>問 AI 用的模型</span><span><select id="cModel" style="width:210px">${AI_MODELS.map(m => `<option value="${m}"${m === (AI_MODELS.includes(cfg.model) ? cfg.model : AI_MODELS[0]) ? ' selected' : ''}>${esc(AI_MODEL_NAMES[m] || m)}</option>`).join('')}</select></span></div>
-        <div class="kv"><span>TDX 這一分鐘用了</span><span>${b.used || 0} / ${b.limit || 5} 次${b.wait ? `，要等 ${b.wait} 秒` : ''}</span></div>
-        <div class="kv"><span>台鐵開放資料（24 小時）</span><span>${(() => { const o = Native.openQuota()['ods.railway.gov.tw'] || {}; return `${o.used || 0} / ${o.limit || 40} 次`; })()}</span></div>
-        ${NB ? `<div class="kv"><span>示範模式</span><span><button class="chip${isDemo() ? ' on' : ''}" data-act="${isDemo() ? 'demoOff' : 'demoOn'}">${isDemo() ? '開' : '關'}</button></span></div>` : ''}
-        <div class="kv"><span>版本</span><span>公車新版 ${esc(NB ? NB.ver() : 'web')}</span></div>
-        <div class="kv"><span>資料來源</span><span>交通部 TDX 運輸資料流通服務、臺鐵開放資料平台、OpenStreetMap</span></div></div>`;
+      const nofill = '<span class="mute">沒填</span>';
+      h += igroup('金鑰',
+        irow({ icon: 'key', color: 'blue', title: 'TDX Client ID', value: sec.tdx_id ? esc(sec.tdx_id) : nofill, chev: false }) +
+        irow({ icon: 'key', color: 'blue', title: 'TDX Client Secret', value: sec.tdx_secret ? esc(sec.tdx_secret) : nofill, chev: false }) +
+        irow({ icon: 'spark', color: 'purple', title: 'Gemini API Key', sub: '問 AI 用', value: sec.gemini ? esc(sec.gemini) : nofill, chev: false }) +
+        irow({ title: '<span class="ilink">填寫或修改金鑰</span>', act: 'editKeys', cls: 'act' }), '只存在這支手機，有加密。') +
+        igroup('', irow({ icon: 'doc', color: 'teal', title: '申請 TDX 金鑰', act: 'openUrl', arg: 'https://tdx.transportdata.tw/register' }) +
+          irow({ icon: 'doc', color: 'purple', title: '申請 Gemini 金鑰', act: 'openUrl', arg: 'https://aistudio.google.com/apikey' }), '還沒有金鑰的話，兩個都可以免費申請。');
+      h += igroup('我的地點',
+        irow({ icon: 'home', color: 'orange', title: '家', value: pl.home ? esc(pl.home.name) : '設定', act: 'setPlace', arg: 'home' }) +
+        irow({ icon: 'school', color: 'indigo', title: '公司／學校', value: pl.school ? esc(pl.school.name) : '設定', act: 'setPlace', arg: 'school' }) +
+        irow({ icon: 'walk', color: 'green', title: '走到站牌預設幾分鐘', value: `<input id="cWalk" class="iinput" type="number" min="0" max="60" value="${cfg.walk}">`, chev: false }));
+      h += igroup('縣市', `<div class="chips">${CITIES.map(([c, n]) => `<button class="chip${cfg.cities.includes(c) ? ' on' : ''}" data-act="city" data-arg="${c}">${n}</button>`).join('')}</div>`, '公車資料要下載哪些縣市。', 'pad');
+      h += igroup('時刻表和站牌',
+        cfg.cities.map(c => irow({ icon: 'bus', color: 'teal', title: `${esc(cityName(c))}公車`, value: age(`bus_${c}.json`), chev: false })).join('') +
+        irow({ icon: 'train', color: 'indigo', title: '台鐵、高鐵車站', value: age('tra_stations.json'), chev: false }) +
+        irow({ icon: 'clock', color: 'gray', title: '今天的台鐵時刻表', value: files.some(f => f.name === `tra_day_${ymd()}.json`) ? '已存在手機' : '打開火車頁會自動下載', chev: false }) +
+        (DL.running ? `<div class="ir col"><div class="prog"><div style="width:${Math.round(DL.done / Math.max(1, DL.total) * 100)}%"></div></div><small class="mute">${esc(DL.label)}（一分鐘最多查 5 次，約需 ${Math.ceil((DL.total - DL.done) / 4)} 分鐘）</small></div>` : (DL.label ? `<div class="ir col"><small class="mute">${esc(DL.label)}</small></div>` : '')) +
+        irow({ icon: 'refresh', color: 'gray', title: '每 3 天自動更新', value: iswitch(cfg.autoUpdate, 'autoUp', '', '每 3 天自動更新'), chev: false }) +
+        (DL.running ? irow({ title: '<span class="ilink dim">下載中…</span>', chev: false, cls: 'act' }) : irow({ title: '<span class="ilink">全部下載／更新</span>', act: 'dlAll', cls: 'act' })),
+        '先下載，打開 App 時先用時刻表，即時資料到了再換。');
+      h += igroup('提醒',
+        irow({ icon: 'bell', color: 'red', title: '該出門、台鐵誤點提醒', sub: `${Rem.list().length} 個 · 通知${Native.notifyOk() ? '已打開' : '還沒打開'} · 電池${Native.batteryOk() ? '不限制' : '有限制'}`, act: 'reminders' }) +
+        irow({ icon: 'train', color: 'orange', title: '台鐵晚幾分以上通知', value: `<input id="cTh" class="iinput" type="number" min="1" max="60" value="${cfg.threshold}">`, chev: false }));
+      h += igroup('外觀', `<div class="seg">${[['auto', '跟著手機'], ['light', '淺色'], ['dark', '深色']].map(([k, n]) => `<button class="${cfg.theme === k ? 'on' : ''}" data-act="theme" data-arg="${k}">${n}</button>`).join('')}</div>`, '', 'pad');
+      h += igroup('字體大小', '<div data-textsize></div>', '四個 App 各自記住。', 'pad');
+      h += igroup('回報問題', irow({ icon: 'upload', color: 'gray', title: '一鍵複製原始資料', sub: '版本、這一頁、最近幾次交通部給的原始資料，複製後直接貼給我', act: 'report' }));
+      h += igroup('備份',
+        irow({ icon: 'upload', color: 'blue', title: '匯出備份', act: 'bkOut' }) +
+        irow({ icon: 'download', color: 'blue', title: '匯入備份', act: 'bkIn' }), '常用站牌、地點、提醒、設定（不含金鑰）。');
+      h += igroup('其他',
+        irow({ icon: 'spark', color: 'purple', title: '問 AI 用的模型', value: `<select id="cModel" class="iselect">${AI_MODELS.map(m => `<option value="${m}"${m === (AI_MODELS.includes(cfg.model) ? cfg.model : AI_MODELS[0]) ? ' selected' : ''}>${esc(AI_MODEL_NAMES[m] || m)}</option>`).join('')}</select>`, chev: false }) +
+        irow({ icon: 'gauge', color: 'teal', title: 'TDX 這一分鐘用了', value: `${b.used || 0} / ${b.limit || 5} 次${b.wait ? `，要等 ${b.wait} 秒` : ''}`, chev: false }) +
+        irow({ icon: 'gauge', color: 'indigo', title: '台鐵開放資料（24 小時）', value: (() => { const o = Native.openQuota()['ods.railway.gov.tw'] || {}; return `${o.used || 0} / ${o.limit || 40} 次`; })(), chev: false }) +
+        (NB ? irow({ icon: 'spark', color: 'orange', title: '示範模式', value: iswitch(isDemo(), isDemo() ? 'demoOff' : 'demoOn', '', '示範模式'), chev: false }) : '') +
+        irow({ icon: 'info', color: 'gray', title: '版本', value: `公車新版 ${esc(NB ? NB.ver() : 'web')}`, chev: false }) +
+        irow({ icon: 'doc', color: 'gray', title: '資料來源', sub: '交通部 TDX 運輸資料流通服務、臺鐵開放資料平台、OpenStreetMap', chev: false }));
       pg.body.innerHTML = h;
       fillIcons(pg.body);
       const w = $('#cWalk', pg.body); if (w) w.addEventListener('change', () => Cfg.set({ walk: clamp(+w.value || 0, 0, 60) }));
