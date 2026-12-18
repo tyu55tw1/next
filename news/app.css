@@ -105,8 +105,9 @@ button.ir:active { background: var(--press); }
 .status .bar i { display: block; height: 100%; background: var(--blue); width: 0; transition: width .3s; }
 .ptr { height: 0; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; color: var(--sec); font-size: 13px; }
 .ptr i { width: 22px; height: 22px; margin-bottom: 8px; transition: transform .1s; }
-.startbtn { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.startbtn i { width: 18px; height: 18px; }
+/* 工廠修（12/19）：.btn.wide 的 display:block 比較優先，蓋掉了 flex，<i> 變成行內、圖示撐滿整個按鈕；提高優先度＋圖示固定大小 */
+.btn.wide.startbtn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.startbtn i { display: block; flex: none; width: 18px; height: 18px; }
 .daylbl { font-size: 20px; font-weight: 700; padding: 22px 4px 8px; }
 .hero { display: block; width: 100%; background: var(--card); border-radius: 14px; overflow: hidden; text-align: left; margin: 8px 0 12px; }
 .hero .img { aspect-ratio: 16 / 9; background: var(--fill) center / cover no-repeat; }
