@@ -11,6 +11,7 @@ APPS = {  # 代號: (專案資料夾, 預設 minShell＝目前畫面需要的最
     "life": ("LifeNext", 6),
     "meal": ("MealTable", 6),
     "trip": ("TripNext", 12),
+    "news": ("NewsKnowledge", 2),  # 12/19 新聞知識：外殼 1.1 起才有線上更新
 }
 
 args = [a for a in sys.argv[1:]]

@@ -1,0 +1,76 @@
+/* 翻頁閱讀：一篇文章依螢幕大小切成好幾頁，翻頁時右下（或右上）角捲起來 */
+#reader { position: fixed; inset: 0; z-index: 30; background: var(--desk); overflow: hidden;
+  --paper: #FBFAF6; --ink-r: #1C1C1E; --ink-r2: #4A4A50; --muted-r: #8A8A8F; --line-r: rgba(0,0,0,.09); --desk: #D9D6CF; --sumbg: #F1EEE6;
+  --fs: 19px; --gap: 48px; }
+[data-theme="dark"] #reader { --paper: #1C1C1E; --ink-r: #E8E8ED; --ink-r2: #C7C7CC; --muted-r: #8E8E93; --line-r: rgba(255,255,255,.1); --desk: #000; --sumbg: #2A2A2D; }
+#reader[data-font="s"] { --fs: 17px; }
+#reader[data-font="l"] { --fs: 22px; }
+#reader[data-font="xl"] { --fs: 25px; }
+#stage { position: absolute; inset: 0; touch-action: none; }
+
+.spread { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.page { position: absolute; top: 0; width: var(--pw); height: var(--ph); background: var(--paper); color: var(--ink-r); overflow: hidden; }
+.page.l { left: 0; }
+.page.r { left: 0; }
+.twopage .page.r { left: var(--pw); }
+.twopage .page.l::after { content: ""; position: absolute; top: 0; right: 0; width: 34px; height: 100%; background: linear-gradient(to left, rgba(0,0,0,.10), transparent); pointer-events: none; }
+.twopage .page.r::after { content: ""; position: absolute; top: 0; left: 0; width: 34px; height: 100%; background: linear-gradient(to right, rgba(0,0,0,.12), transparent); pointer-events: none; }
+.page .ph { position: absolute; left: var(--px); right: var(--px); top: var(--top); height: 26px; font-size: 12.5px; color: var(--muted-r);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: .5px solid var(--line-r); line-height: 20px; }
+.page .ph.first { border-bottom: 0; }
+.page .pb { position: absolute; left: var(--px); top: calc(var(--top) + 36px); width: var(--bw); height: var(--bh); overflow: hidden; }
+.page .pf { position: absolute; left: var(--px); right: var(--px); bottom: var(--bot); height: 22px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted-r); font-variant-numeric: tabular-nums; }
+.page .pf b { font-weight: 600; color: var(--ink-r2); }
+.page.blank .endnote { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted-r); padding: 40px; text-align: center; line-height: 1.6; }
+.page.blank .endnote b { color: var(--ink-r); font-size: 18px; }
+
+/* 內文排版：用 CSS 多欄自動分頁，一欄就是一頁 */
+.flow { width: var(--bw); height: var(--bh); column-width: var(--bw); column-gap: var(--gap); column-fill: auto; font-size: var(--fs); line-height: 1.78;
+  letter-spacing: .02em; text-align: justify; word-break: break-word; overflow-wrap: anywhere; font-family: -apple-system, system-ui, "Noto Serif TC", "Noto Sans TC", serif; }
+.flow p { margin: 0 0 .9em; text-indent: 0; orphans: 2; widows: 2; }
+.flow h2.sh { font-size: 1.08em; margin: 1.1em 0 .5em; line-height: 1.5; font-weight: 700; break-after: avoid; color: var(--ink-r); }
+.flow blockquote { margin: .4em 0 1em; padding: .1em 0 .1em .9em; border-left: 3px solid var(--red); color: var(--ink-r2); font-size: .96em; }
+.flow ul.li { margin: 0 0 .9em; padding-left: 1.2em; }
+.flow ul.li li { margin-bottom: .3em; }
+.flow figure { margin: .3em 0 1.1em; break-inside: avoid; text-align: center; }
+.flow figure img { display: block; margin: 0 auto; border-radius: 4px; background: var(--line-r); object-fit: cover; }
+.flow figcaption { font-size: 13px; line-height: 1.5; color: var(--muted-r); margin-top: 6px; text-align: left; }
+.a-head { break-inside: avoid; }
+.a-kick { font-size: 13px; font-weight: 700; color: var(--red); letter-spacing: .06em; margin-bottom: 6px; }
+.a-kick span { color: var(--muted-r); font-weight: 600; }
+.wiki .a-kick { color: var(--indigo); }
+.flow h1.a-title { font-size: calc(var(--fs) * 1.45); line-height: 1.36; margin: 0 0 10px; font-weight: 800; text-align: left; letter-spacing: .01em; }
+.a-meta { font-size: 13px; color: var(--muted-r); margin-bottom: 14px; }
+.a-lead { margin: 0 0 14px !important; }
+.a-lead img { border-radius: 6px; }
+.a-sum { background: var(--sumbg); border-radius: 10px; padding: 12px 14px 6px; margin: 0 0 16px; break-inside: avoid; font-size: .9em; line-height: 1.6; text-align: left; }
+.a-sum .lbl { font-weight: 700; font-size: 13px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+.a-sum .lbl small { font-weight: 500; color: var(--muted-r); }
+.a-sum ol { margin: 0; padding-left: 1.3em; }
+.a-sum li { margin-bottom: .45em; }
+.a-note { border: 1px dashed var(--muted-r); border-radius: 10px; padding: 12px 14px; font-size: .88em; color: var(--ink-r2); margin: 0 0 1em; break-inside: avoid; text-align: left; line-height: 1.6; }
+.a-note .acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.a-note button { padding: 7px 12px; border-radius: 8px; background: var(--blue); color: #fff; font-size: 14px; font-weight: 600; }
+.a-note button.g { background: var(--line-r); color: var(--blue); }
+.a-end { margin-top: 1.4em; padding-top: .8em; border-top: .5px solid var(--line-r); font-size: 13px; line-height: 1.6; color: var(--muted-r); text-align: left; break-inside: avoid; }
+
+/* 捲頁效果的圖層 */
+.curl-back { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.curl-back .page { box-shadow: none; }
+.curl-back .tint { position: absolute; inset: 0; background: var(--paper); opacity: .86; }
+.curl-shadow { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.fold-wrap { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(-6px 0 10px rgba(0,0,0,.22)); }
+
+/* 上面的工具列（點螢幕中間叫出來） */
+.rbar { position: absolute; left: 0; right: 0; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; padding: calc(var(--st) + 6px) 10px 8px;
+  background: var(--navbg); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: .5px solid var(--sep);
+  transform: translateY(-110%); transition: transform .22s; color: var(--ink); }
+#reader.chrome .rbar { transform: none; }
+.rb { width: 40px; height: 40px; padding: 9px; border-radius: 50%; color: var(--blue); flex: none; }
+.rb:active { background: var(--fill); }
+.rb.on { color: var(--orange); }
+.rt { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.rhint { position: absolute; left: 50%; bottom: calc(var(--sb) + 40px); transform: translateX(-50%); z-index: 6; background: rgba(30,30,30,.88); color: #fff;
+  font-size: 13.5px; padding: 8px 14px; border-radius: 18px; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+.rhint.on { opacity: 1; }
+#measure { position: absolute; left: -100000px; top: 0; visibility: hidden; pointer-events: none; }
