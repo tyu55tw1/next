@@ -4,7 +4,7 @@
 // 問幾個問題（什麼時候吃、幾個人、預算、過敏、電器）→ 從內建食譜排出一週菜單 → 每道有份數、食材、步驟、購物清單。
 // AI（選用）：用使用者自己的 Gemini 免費金鑰，只存在手機上；在 App 裡走原生連線（避開 CORS），429 會倒數。
 
-const VERSION = "1.4";
+const VERSION = "1.5";
 const STORE = "mt_v1", KEY_STORE = "mt_key";
 const DAYS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
 const DAY_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -265,11 +265,14 @@ function render() {
   else if (view.name === "fridge") app.innerHTML = fridgeHTML();
   else if (typeof wkRender === "function") wkRender(view, app);
   if (view.name === "quiz" && view.step === 2) bindSlider();
+  if (window.IOS && IOS.ltCheck) IOS.ltCheck(document);   // 換頁後大標題回到正常大小
 }
 
+// iOS 樣子：上面一條置中的小標題（往下捲才出現），內容最上面是大標題
 const topbar = (title, back = true, right = "") =>
-  `<header class="top">${back ? `<button class="icon press" data-act="back" aria-label="返回">‹</button>` : `<span class="icon ghost"></span>`}
-   <h1>${title}</h1>${right || `<span class="icon ghost"></span>`}</header>`;
+  `<header class="top nav">${back ? `<button class="icon press nback" data-act="back" aria-label="返回">‹</button>` : `<span class="icon ghost"></span>`}
+   <h1>${title}</h1>${right || `<span class="icon ghost"></span>`}</header><h1 class="lt mlt">${title}</h1>`;
+const CHEV = () => (window.IOS ? IOS.CHEV : "›");
 
 // ---- 問卷 ----
 const QUIZ_STEPS = 5;
@@ -357,7 +360,7 @@ function tagHTML(r, s) {
 }
 function planHTML() {
   const p = S.prefs, pl = S.plan;
-  const gear = `<button class="icon press" data-act="settings" aria-label="設定">⚙️</button>`;
+  const gear = `<button class="icon press ngear" data-act="settings" aria-label="設定">${window.IOS ? IOS.ic("gear") : "⚙️"}</button>`;
   if (!pl || pl.empty) return topbar("一週餐桌", false, gear) +
     `<main class="pad"><div class="card center"><p>😢 找不到符合條件的食譜。</p><p class="sub">試試多選一些電器，或少勾幾個過敏項目。</p>
      <button class="btn press" data-act="requiz">重新回答問題</button></div></main>`;
@@ -377,17 +380,17 @@ function planHTML() {
     <button class="card fridgebar press" data-act="fridge"><span class="fe">🧊</span><span><b>冰箱剩的食材</b><small class="sub">${S.fridge.length ? esc(S.fridge.slice(0, 6).join("、")) + (S.fridge.length > 6 ? " 等" : "") + "・排菜單會優先用" : "加進來，排菜單會優先用掉"}</small></span><span class="icon ghost-arrow">›</span></button>
     <div class="acts"><button class="btn sec press" data-act="requiz">📝 重新回答問題</button><button class="btn sec press" data-act="mine">📒 我的食譜（${Object.keys(S.mine).length}）</button></div>
     <p class="sub">${whenOf(p.when).name}${p.breakfast ? "＋早餐" : ""}・${p.people} 人・點 🔒 可以把喜歡的菜鎖住，重排時不會換掉。</p>
-    <div class="days">${days.map(d => `<section class="day"><h3>${DAYS[d]}</h3>${pl.slots.map((s, i) => s.day !== d ? "" : mealCard(s, i)).join("")}</section>`).join("")}</div>
+    <div class="days">${days.map(d => `<section class="day"><div class="isect"><h3>${DAYS[d]}</h3></div><div class="ig mlist">${pl.slots.map((s, i) => s.day !== d ? "" : mealCard(s, i)).join("")}</div></section>`).join("")}</div>
     </main>
     <footer class="bottom two"><button class="btn sec press" data-act="reroll">🔄 重排</button><button class="btn press" data-act="shop">🛒 購物清單</button></footer>`;
 }
 function mealCard(s, i) {
   const r = recipe(s.rid); if (!r) return "";
-  return `<div class="meal card press ${s.done ? "done" : ""}" data-act="open" data-i="${i}">
+  return `<div class="meal ir press ${s.done ? "done" : ""}" data-act="open" data-i="${i}">
     <div class="thumb" style="--c:${esc(r.color || "#999")}">${esc(r.emoji || "🍽️")}</div>
     <div class="mi"><b>${esc(r.name)}</b><div class="tags">${tagHTML(r, s)}</div>
       <small class="sub">👤 ${s.servings}・${money(slotCost(s))}・${r.min >= 120 ? Math.round(r.min / 60) + " 小時" : r.min + " 分鐘"}${s.done ? "・✅ 做過了" : ""}${typeof wkBentoNote === "function" ? wkBentoNote(s) : ""}${(u => u.length ? "・🧊 用到 " + esc(u.join("、")) : "")(fridgeUses(r))}</small></div>
-    <button class="icon lock press ${s.locked ? "on" : ""}" data-act="lock" data-i="${i}" aria-label="鎖住">${s.locked ? "🔒" : "🔓"}</button></div>`;
+    <button class="icon lock press ${s.locked ? "on" : ""}" data-act="lock" data-i="${i}" aria-label="鎖住">${s.locked ? "🔒" : "🔓"}</button>${CHEV()}</div>`;
 }
 
 // ---- 食譜 ----
@@ -433,9 +436,9 @@ function shopHTML() {
     <button class="btn sec press" data-act="share">📤 分享清單給家人</button>
     ${typeof wkShopSpend === "function" ? wkShopSpend() : ""}
     <p class="sub" id="share-msg">會用 LINE 等 App 傳一份文字清單，☐ 是還沒買、✅ 是買好了。家人那邊不會跟著更新，買完一輪可以再傳一次。</p>
-    <ul class="shop card">${buy.map(item).join("")}</ul>
-    ${fr.length ? `<h3>🧊 冰箱已經有（看看夠不夠）</h3><ul class="shop card">${fr.map(item).join("")}</ul>` : ""}
-    ${pantry.length ? `<h3>家裡常備（沒有再買）</h3><ul class="shop card">${pantry.map(item).join("")}</ul>` : ""}
+    <ul class="shop ig">${buy.map(item).join("")}</ul>
+    ${fr.length ? `<h3 class="ih">🧊 冰箱已經有（看看夠不夠）</h3><ul class="shop ig">${fr.map(item).join("")}</ul>` : ""}
+    ${pantry.length ? `<h3 class="ih">家裡常備（沒有再買）</h3><ul class="shop ig">${pantry.map(item).join("")}</ul>` : ""}
     <p class="sub">價格是台灣超市、傳統市場的粗估，實際以店裡為準。</p></main>`;
 }
 
@@ -483,20 +486,21 @@ function fridgeAdd(txt) {
 
 // ---- 設定 ----
 function settingsHTML() {
-  const k = getKey();
-  return topbar("設定") + `<main class="pad">
-    <section class="card"><h3>外觀</h3><div class="seg">${[["auto", "跟系統"], ["light", "淺色"], ["dark", "深色"]].map(([v, t]) =>
-      `<button class="press ${S.theme === v ? "on" : ""}" data-act="theme" data-v="${v}">${t}</button>`).join("")}</div></section>
-    <section class="card"><h3>字體大小</h3><p class="sub">整個 App 的字一起放大或縮小，會記住你的選擇。</p><div data-textsize></div></section>
-    <section class="card"><h3>菜單</h3><p class="sub">${whenOf(S.prefs.when).name}・${S.prefs.people} 人・預算 ${money(S.prefs.budget)}</p>
-      <div class="acts"><button class="btn sec press" data-act="requiz">重新回答問題</button><button class="btn sec press" data-act="mine">📒 我的食譜</button></div></section>
-    <section class="card"><h3>✨ AI 新食譜（選用）</h3>
-      <p class="sub">在食譜頁按「AI 想一道新的」會用 Gemini 照你的電器、忌口和預算想一道菜。需要你自己的 Gemini 免費金鑰（到 Google AI Studio 申請），金鑰只存在這支手機裡。一天最多 ${AI_PER_DAY} 次。</p>
+  const k = getKey(), I = window.IOS;
+  const seg = `<div class="seg">${[["auto", "跟系統"], ["light", "淺色"], ["dark", "深色"]].map(([v, t]) =>
+      `<button class="press ${S.theme === v ? "on" : ""}" data-act="theme" data-v="${v}">${t}</button>`).join("")}</div>`;
+  return topbar("設定") + `<main class="pad set">
+    ${I.group("外觀", `<div class="ir col">${seg}</div>`)}
+    ${I.group("字體大小", `<div class="ir col"><div data-textsize></div></div>`, "整個 App 的字一起放大或縮小，會記住你的選擇。")}
+    ${I.group("菜單", I.row({icon: I.ic("calendar"), color: "orange", title: "重新回答問題", sub: `${esc(whenOf(S.prefs.when).name)}・${S.prefs.people} 人・預算 ${money(S.prefs.budget)}`, attrs: 'data-act="requiz"', cls: "press"}) +
+      I.row({icon: I.ic("book"), color: "brown", title: "我的食譜", value: Object.keys(S.mine).length, attrs: 'data-act="mine"', cls: "press"}))}
+    ${I.group("✨ AI 新食譜（選用）", `<div class="ir col"><div class="ir0"><span class="ii c-purple">${I.ic("key")}</span><span class="it"><b>Gemini API 金鑰</b><small id="keymsg">${k ? "已存金鑰。" : "還沒有金鑰，內建食譜一樣能用。"}</small></span></div>
       <input id="key" type="password" autocomplete="off" placeholder="貼上 Gemini API 金鑰" value="${esc(k)}">
-      <div class="acts"><button class="btn sec press" data-act="keysave">儲存並測試</button>${k ? `<button class="btn sec press" data-act="keydel">刪除金鑰</button>` : ""}</div>
-      <p class="sub" id="keymsg">${k ? "已存金鑰。" : "還沒有金鑰，內建食譜一樣能用。"}</p></section>
-    <section class="card"><h3>資料</h3><button class="btn danger press" data-act="reset">清除所有資料</button>
-      <p class="sub">一週餐桌 v${VERSION}・價格和營養都是粗估。</p></section></main>`;
+      <div class="acts"><button class="btn press" data-act="keysave">儲存並測試</button>${k ? `<button class="btn sec press" data-act="keydel">刪除金鑰</button>` : ""}</div></div>`,
+      `在食譜頁按「AI 想一道新的」會用 Gemini 照你的電器、忌口和預算想一道菜。需要你自己的 Gemini 免費金鑰（到 Google AI Studio 申請），金鑰只存在這支手機裡。一天最多 ${AI_PER_DAY} 次。`)}
+    ${I.group("資料", I.row({icon: I.ic("trash"), color: "red", title: `<span class="ilink red">清除所有資料</span>`, attrs: 'data-act="reset"', chev: false, cls: "press"}) +
+      I.row({icon: I.ic("info"), color: "gray", title: "版本", value: "v" + VERSION}), "價格和營養都是粗估。")}
+    </main>`;
 }
 
 
@@ -506,10 +510,10 @@ function mineListHTML() {
   const list = Object.values(S.mine).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   return topbar("我的食譜") + `<main class="pad">
     <p class="sub">自己加的菜會存在這支手機裡，排菜單時會跟內建的一起挑（機會多一倍）。電器和忌口不合的不會被排進去。</p>
-    ${list.length ? list.map(m => { const r = MINE[m.id]; return `<div class="meal card press" data-act="editmine" data-id="${esc(m.id)}">
+    ${list.length ? `<div class="ig mlist">` + list.map(m => { const r = MINE[m.id]; return `<div class="meal ir press" data-act="editmine" data-id="${esc(m.id)}">
       <div class="thumb" style="--c:#c58b4e">${esc(m.emoji || "🍽️")}</div>
       <div class="mi"><b>${esc(m.name)}</b><small class="sub">${(m.meals || "").split("").map(x => MEAL_NAME[x]).filter(Boolean).join("、")}・一人份約 ${money(r ? r.cost : 0)}・${r ? r.ingredients.length : 0} 樣食材</small></div>
-      <span class="icon ghost-arrow">›</span></div>`; }).join("") : `<div class="card center"><p>還沒有自己的食譜。</p><p class="sub">把家裡常吃的菜加進來，菜單就會排到它。</p></div>`}
+      ${CHEV()}</div>`; }).join("") + `</div>` : `<div class="card center"><p>還沒有自己的食譜。</p><p class="sub">把家裡常吃的菜加進來，菜單就會排到它。</p></div>`}
     </main><footer class="bottom"><button class="btn press" data-act="newmine">＋ 新增食譜</button></footer>`;
 }
 function blankDraft() {

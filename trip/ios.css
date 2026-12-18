@@ -1,0 +1,274 @@
+/* ===== 共用部分（行程規劃、一週餐桌、生活助手三個 App 一模一樣，跟公車新版 2.3 的 ios.css 同一套）=====
+   iPhone 內建 App 的樣子：灰底白卡（深色純黑底深灰卡）、iOS 分組清單、藍色主要按鈕、綠色開關。
+   字級 34 大標題／22 區段標題／16–17 內文／13 灰色說明。字都寫 px，字體大小（小／中／大）會跟著變。 */
+:root {
+  --i-bg: #F2F2F7; --i-card: #FFFFFF; --i-card2: #F2F2F7; --i-ink: #000000; --i-ink2: #3C3C43;
+  --i-sec: rgba(60, 60, 67, .6); --i-ter: rgba(60, 60, 67, .3); --i-sep: rgba(60, 60, 67, .2);
+  --i-fill: rgba(118, 118, 128, .12); --i-fill2: rgba(118, 118, 128, .2); --i-press: #E5E5EA;
+  --i-blue: #007AFF; --i-green: #34C759; --i-orange: #FF9500; --i-red: #FF3B30; --i-purple: #AF52DE; --i-indigo: #5856D6;
+  --i-teal: #30B0C7; --i-pink: #FF2D55; --i-yellow: #FFCC00; --i-gray: #8E8E93; --i-brown: #A2845E; --i-mint: #00C7BE;
+  --i-blue-soft: rgba(0, 122, 255, .1); --i-soon: #E07800; --i-soon-bg: rgba(255, 149, 0, .15);
+  --i-bar: rgba(249, 249, 249, .86); --i-chev: #C4C4C7; --i-thumb: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --i-bg: #000000; --i-card: #1C1C1E; --i-card2: #2C2C2E; --i-ink: #FFFFFF; --i-ink2: #EBEBF5;
+    --i-sec: rgba(235, 235, 245, .6); --i-ter: rgba(235, 235, 245, .3); --i-sep: rgba(84, 84, 88, .65);
+    --i-fill: rgba(118, 118, 128, .24); --i-fill2: rgba(118, 118, 128, .32); --i-press: #2C2C2E;
+    --i-blue: #0A84FF; --i-green: #30D158; --i-orange: #FF9F0A; --i-red: #FF453A; --i-purple: #BF5AF2; --i-indigo: #5E5CE6;
+    --i-teal: #40C8E0; --i-pink: #FF375F; --i-yellow: #FFD60A; --i-brown: #AC8E68; --i-mint: #63E6E2;
+    --i-blue-soft: rgba(10, 132, 255, .2); --i-soon: #FF9F0A; --i-soon-bg: rgba(255, 159, 10, .2);
+    --i-bar: rgba(22, 22, 23, .86); --i-chev: #5A5A5E; --i-thumb: #636366;
+  }
+}
+:root[data-theme="dark"] {
+  --i-bg: #000000; --i-card: #1C1C1E; --i-card2: #2C2C2E; --i-ink: #FFFFFF; --i-ink2: #EBEBF5;
+  --i-sec: rgba(235, 235, 245, .6); --i-ter: rgba(235, 235, 245, .3); --i-sep: rgba(84, 84, 88, .65);
+  --i-fill: rgba(118, 118, 128, .24); --i-fill2: rgba(118, 118, 128, .32); --i-press: #2C2C2E;
+  --i-blue: #0A84FF; --i-green: #30D158; --i-orange: #FF9F0A; --i-red: #FF453A; --i-purple: #BF5AF2; --i-indigo: #5E5CE6;
+  --i-teal: #40C8E0; --i-pink: #FF375F; --i-yellow: #FFD60A; --i-brown: #AC8E68; --i-mint: #63E6E2;
+  --i-blue-soft: rgba(10, 132, 255, .2); --i-soon: #FF9F0A; --i-soon-bg: rgba(255, 159, 10, .2);
+  --i-bar: rgba(22, 22, 23, .86); --i-chev: #5A5A5E; --i-thumb: #636366;
+}
+html, body { background: var(--i-bg); color: var(--i-ink); }
+body { font-family: -apple-system, system-ui, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+
+/* iOS 分組清單：.ih 群組標題、.ig 白色圓角群組、.ir 一列、.ii 左邊彩色小圖示、.ichev 右邊灰色 >、.if 群組下面的灰色說明 */
+.ih { font-size: 13px; color: var(--i-sec); margin: 24px 16px 7px; font-weight: 400; text-transform: none; }
+.ig { background: var(--i-card); border: 0 !important; border-radius: 12px; overflow: hidden; margin: 0; padding: 0; box-shadow: none; }
+.ig.pad { padding: 12px 16px; }
+.ig + .ig { margin-top: 18px; }
+.if { font-size: 13px; color: var(--i-sec); margin: 7px 16px 0; line-height: 1.45; }
+.ir { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 16px; position: relative; text-align: left;
+  color: var(--i-ink); background: none; border: 0; font: inherit; box-sizing: border-box; }
+.ir + .ir::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--i-sep); }
+.ir + .ir:has(.ii)::before { left: 58px; }
+button.ir:active { background: var(--i-press); }
+.ir.col { flex-direction: column; align-items: stretch; gap: 8px; }
+.ii { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: #fff; flex: none; background: var(--i-gray); font-size: 17px; line-height: 1; }
+.ii svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.c-blue { background: var(--i-blue); } .c-green { background: var(--i-green); } .c-orange { background: var(--i-orange); } .c-red { background: var(--i-red); }
+.c-purple { background: var(--i-purple); } .c-indigo { background: var(--i-indigo); } .c-teal { background: var(--i-teal); } .c-gray { background: var(--i-gray); }
+.c-pink { background: var(--i-pink); } .c-yellow { background: var(--i-yellow); } .c-brown { background: var(--i-brown); } .c-mint { background: var(--i-mint); }
+.it { flex: 1; min-width: 0; }
+.it b { display: block; font-size: 16px; font-weight: 400; line-height: 1.3; }
+.it small { display: block; font-size: 13px; color: var(--i-sec); margin-top: 2px; line-height: 1.35; }
+.iv { color: var(--i-sec); font-size: 16px; text-align: right; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.iv.num, .num { font-variant-numeric: tabular-nums; }
+.ichev { color: var(--i-chev); display: inline-flex; flex: none; margin-left: -2px; }
+.ichev svg { width: 8px; height: 13px; }
+.ilink { color: var(--i-blue); }
+.ilink.red { color: var(--i-red); }
+
+/* iOS 開關 */
+.isw { position: relative; width: 51px; height: 31px; border-radius: 999px; background: var(--i-fill2); flex: none; transition: background .2s; border: 0; padding: 0; }
+.isw i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06); transition: transform .2s; }
+.isw.on { background: var(--i-green); }
+.isw.on i { transform: translateX(20px); }
+
+/* 大標題、區段標題、膠囊 */
+.lt { font-size: 34px; font-weight: 700; line-height: 1.2; margin: 2px 4px 14px; letter-spacing: .2px; color: var(--i-ink); }
+.isect { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 4px 8px; }
+.isect h3 { font-size: 22px; font-weight: 700; margin: 0; }
+.isect small { font-size: 13px; color: var(--i-sec); }
+.cap { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; line-height: 1.3; }
+.cap.blue { background: var(--i-blue-soft); color: var(--i-blue); }
+.cap.soon, .cap.orange { background: var(--i-soon-bg); color: var(--i-soon); }
+.cap.red { background: var(--i-red); color: #fff; }
+.cap.green { background: rgba(52, 199, 89, .15); color: var(--i-green); }
+
+/* 往下捲時的上方小標題列（毛玻璃） */
+.ibar { background: var(--i-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: inset 0 -.5px 0 var(--i-sep); }
+
+/* 下方分頁列：細線圖示＋小字，選中變藍 */
+.itabbar { background: var(--i-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: .5px solid var(--i-sep); }
+
+/* ===== 行程規劃自己的部分：把原本的卡片、分頁、時間軸排成 iOS 的樣子（功能和按鈕都沒變） ===== */
+:root, :root:not([data-theme="light"]) {
+  --bg: var(--i-bg); --bg2: var(--i-fill); --card: var(--i-card); --ink: var(--i-ink); --ink2: var(--i-ink2);
+  --line: var(--i-sep); --soft: var(--i-sep); --teal: var(--i-blue); --teal-ink: var(--i-blue); --teal-soft: var(--i-blue-soft); --teal-line: var(--i-blue-soft);
+  --dl-bg: var(--i-bg); --dl-card: var(--i-card); --dl-ink: var(--i-ink); --dl-sep: var(--i-sep); --dl-fill: var(--i-fill);
+  --dl-seg-on: var(--i-thumb); --dl-accent: var(--i-blue); --dl-accent-soft: var(--i-blue-soft); --dl-red: var(--i-red); --dl-green: var(--i-green); --dl-r: 12px;
+  --r: 12px; --shadow: none;
+}
+
+/* 大標題：往下捲時縮成上面置中的小標題（毛玻璃底、細線） */
+.view > .top { transition: padding .18s, background .18s; z-index: 5; }
+.view > .top h1 { font-size: 34px; font-weight: 700; line-height: 1.2; transition: font-size .18s; }
+.view > .top .sub { font-size: 13px; color: var(--i-sec); transition: opacity .15s; }
+.view > .top .iconbtn, .view > .top .roundx { color: var(--i-blue); }
+.view > .top .iconbtn svg { stroke: currentColor; }
+.view.lt-line > .top { background: var(--i-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: inset 0 -.5px 0 var(--i-sep); }
+.view[data-view="home"].lt-sm > .top { padding-top: 8px; padding-bottom: 8px; }
+.view[data-view="home"].lt-sm > .top .brand { position: absolute; left: 60px; right: 60px; justify-content: center; text-align: center; }
+.view[data-view="home"].lt-sm > .top h1 { font-size: 17px; font-weight: 600; }
+.view[data-view="home"].lt-sm > .top .sub { display: none; }
+.view[data-view="home"].lt-sm > .top .iconbtn { margin-left: auto; }
+/* 設定頁：大標題在內容最上面，捲上去後上面才出現「設定」 */
+.view[data-view="settings"] > .top { padding: 6px 8px; min-height: 46px; }
+.view[data-view="settings"] > .top h1.center { font-size: 17px; font-weight: 600; opacity: 0; transition: opacity .18s; }
+.view[data-view="settings"].lt-sm > .top h1.center { opacity: 1; }
+.view[data-view="settings"] .wrap { padding: 0 16px 40px; }
+.view[data-view="settings"] .seg { margin: 0; }
+.view[data-view="settings"] .ir.col .btn { align-self: flex-start; }
+button.ir:disabled { opacity: .4; }
+.ir .inp { background: var(--i-fill); }
+
+/* 首頁 */
+.wrap { padding: 4px 16px 40px; }
+.hero, .notice, .empty { border: 0 !important; box-shadow: none !important; border-radius: 20px; background: var(--i-card); }
+.hero { padding: 18px 18px 18px; margin: 6px 0 8px; }
+.hero h2 { font-size: 22px; font-weight: 700; }
+.hero p { font-size: 15px; color: var(--i-sec); margin-bottom: 14px; }
+.hero .btn.main { width: 100%; }
+.notice { border-radius: 12px; font-size: 15px; align-items: center; }
+.empty { border-radius: 12px; color: var(--i-sec); font-size: 15px; }
+.sect.isect { margin: 26px 4px 8px; }
+.sect.isect h3 { font-size: 22px; font-weight: 700; }
+.sect.isect small { font-size: 13px; color: var(--i-sec); }
+/* 我的旅程：一個白色圓角群組，每趟一列（左邊圖示、右邊 ⋯ 和灰色 >） */
+.tlist .tcwrap { margin: 0; position: relative; }
+.tlist .tcwrap + .tcwrap::before { content: ""; position: absolute; top: 0; right: 0; left: 72px; height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--i-sep); z-index: 1; }
+.tlist .tripcard { border: 0 !important; box-shadow: none !important; border-radius: 0; margin: 0; padding: 10px 84px 10px 16px; min-height: 68px; background: none; gap: 14px; }
+.tlist .tripcard:active { transform: none; background: var(--i-press); }
+.tlist .tripcard .em { width: 44px; height: 44px; border-radius: 10px; font-size: 24px; }
+.tlist .tripcard b { font-size: 17px; font-weight: 600; }
+.tlist .tripcard small { font-size: 13px; color: var(--i-sec); }
+.tlist .tcmore { right: 26px; width: 36px; height: 36px; color: var(--i-blue); }
+.tlist .tcwrap::after { content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 13px; margin-top: -6.5px; pointer-events: none; background: var(--i-chev);
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat;
+  mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat; }
+.hint { font-size: 13px; color: var(--i-sec); }
+
+/* 按鈕：主要藍底白字、次要淡灰底藍字 */
+.btn { border-radius: 12px; font-weight: 600; font-size: 17px; height: 50px; border: 0 !important; box-shadow: none !important; }
+.btn.main { background: var(--i-blue); color: #fff; }
+.btn.main:disabled { background: var(--i-fill); color: var(--i-ter); }
+.btn.ghost, .btn.line { background: var(--i-fill); color: var(--i-blue); }
+.btn.small { height: 36px; font-size: 15px; border-radius: 10px; padding: 0 14px; }
+.btn.danger { background: var(--i-red); color: #fff; }
+.roundx { background: var(--i-fill); color: var(--i-sec); border: 0 !important; }
+.chip { border: 0 !important; background: var(--i-fill); color: var(--i-ink); font-weight: 500; font-size: 15px; height: 34px; }
+.chip.on { background: var(--i-blue); color: #fff; }
+.seg, .seg2 { background: var(--i-fill); border-radius: 9px; padding: 2px; gap: 0; }
+.seg button, .seg2 button { height: 32px; border-radius: 7px; font-size: 14px; font-weight: 500; color: var(--i-ink); border: 0 !important; }
+.seg2 button { height: 28px; padding: 0 11px; }
+.seg button.on, .seg2 button.on { background: var(--i-thumb); color: var(--i-ink); font-weight: 600; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+.inp { border: 0 !important; background: var(--i-fill); border-radius: 10px; font-size: 16px; }
+.inp:focus { box-shadow: 0 0 0 2px var(--i-blue); }
+
+/* 行程頁：面板灰底、白色站卡；分頁改成 iOS 分段按鈕 */
+.panel { background: var(--i-bg); border: 0 !important; border-radius: 14px 14px 0 0; }
+.grab span { width: 36px; height: 5px; background: var(--i-fill2); }
+.ptitle { padding: 0 8px 8px; }
+.ptitle .iconbtn { color: var(--i-blue); }
+.ptitle h1 { font-size: 22px; font-weight: 700; }
+.ptitle small { font-size: 13px; color: var(--i-sec); }
+.tabs { margin: 0 16px 4px; padding: 2px; border: 0 !important; border-radius: 9px; background: var(--i-fill); gap: 0; }
+.tabs button { flex: 1; padding: 6px 4px; font-size: 13px; font-weight: 500; color: var(--i-ink); border-radius: 7px; }
+.tabs button.on { background: var(--i-thumb); color: var(--i-ink); font-weight: 600; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+.tabs button.on::after { display: none; }
+#trip-body { padding: 12px 16px 40px; }
+.dchip { height: 32px; border: 0 !important; background: var(--i-fill); color: var(--i-ink); font-weight: 500; }
+.dchip.on { background: var(--i-blue); color: #fff; }
+.dchip.on i { border-color: rgba(255,255,255,.7); }
+.dtitle { font-size: 22px; font-weight: 700; margin: 6px 4px 12px; }
+.dtitle small { font-size: 13px; color: var(--i-sec); font-weight: 400; margin-top: 2px; }
+.tool { border: 0 !important; background: var(--i-card); color: var(--i-blue); font-weight: 600; font-size: 14px; height: 36px; }
+.tool.teal { background: var(--i-blue); color: #fff; }
+/* 每站時間軸：左邊藍色號碼、時間粗字，站和站之間細線 */
+.stop { border: 0 !important; box-shadow: none !important; border-radius: 12px; background: var(--i-card); padding: 12px 10px 12px 14px; gap: 12px; }
+.stop.meal { background: var(--i-card); }
+.stop.meal .kind { color: var(--i-orange); }
+.stop .num { left: -6px; top: -6px; width: 24px; height: 24px; border: 2px solid var(--i-bg) !important; color: #1E2422 !important; font-size: 12px; font-weight: 700; }
+.stop .tile { width: 48px; height: 48px; border-radius: 11px; font-size: 24px; border: 0; }
+.stop .kind { font-size: 12px; color: var(--i-sec); }
+.stop .nm { font-size: 17px; font-weight: 600; }
+.stop .tm { font-size: 15px; font-weight: 600; color: var(--i-blue); margin-top: 2px; }
+.stop .tm.late { color: var(--i-red); }
+.stop .why { font-size: 14px; color: var(--i-ink2); }
+.stop .alt { font-size: 13px; color: var(--i-sec); }
+.nav { border: 0 !important; background: var(--i-fill); color: var(--i-blue); }
+.handle, .more { color: var(--i-ter); }
+.leg { font-size: 13px; color: var(--i-sec); padding: 8px 0 8px 26px; }
+.leg::before { left: 15px; border-left: 2px solid var(--i-fill2) !important; }
+.leg b { color: var(--i-ink); font-weight: 600; }
+.dayend, .okbox, .warnbox { border-radius: 12px; font-size: 14px; }
+.dayend { background: var(--i-card); }
+.okbox { background: var(--i-blue-soft); color: var(--i-blue); }
+/* 總覽、吃住、打包：白色圓角群組 */
+.blk > h3 { font-size: 22px; font-weight: 700; margin: 8px 4px 10px; }
+.blk > h3 small { font-size: 13px; color: var(--i-sec); font-weight: 400; }
+.box { border: 0 !important; box-shadow: none !important; border-radius: 12px; background: var(--i-card); padding: 12px 16px; }
+.box.dash { border: 0 !important; }
+.box .t { font-size: 17px; font-weight: 600; }
+.box .s { font-size: 14px; color: var(--i-ink2); }
+.box .m { font-size: 13px; color: var(--i-sec); }
+.dayov, .notes li, .food, .pack { border-bottom: 0 !important; position: relative; }
+.dayov + .dayov::before, .notes li + li::before, .food + .food::before, .pack + .pack::before { content: ""; position: absolute; top: 0; right: 0; left: 58px; height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--i-sep); }
+.dayov .dn { border: 0 !important; color: #1E2422; border-radius: 10px; }
+.dayov .dt { font-size: 16px; font-weight: 600; }
+.cost .tot { border-top: .5px solid var(--i-sep) !important; }
+.cost .v { font-weight: 600; }
+.pack .cb { border-radius: 50%; border: 1.5px solid var(--i-ter); }
+.pack.on .cb { background: var(--i-blue); border-color: var(--i-blue); }
+.packbar, .dl-bar { background: var(--i-fill); }
+.linkbtn { color: var(--i-blue); font-weight: 400; font-size: 15px; }
+/* 旅途中：記帳、分帳、票券這些格子改成 iOS 分組清單（左邊彩色圖示、右邊灰色 >） */
+.gohead .gh { font-size: 22px; font-weight: 700; }
+.gohead .gs { font-size: 13px; color: var(--i-sec); }
+.kgrid { display: block; background: var(--i-card); border-radius: 12px; overflow: hidden; margin-bottom: 18px; }
+.ktile { flex-direction: row; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 34px 8px 16px; border: 0 !important; border-radius: 0;
+  box-shadow: none !important; background: var(--i-card) !important; position: relative; text-align: left; }
+.ktile:active { transform: none; background: var(--i-press) !important; }
+.ktile + .ktile::before { content: ""; position: absolute; top: 0; right: 0; left: 58px; height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--i-sep); }
+.ktile::after { content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 13px; margin-top: -6.5px; background: var(--i-chev);
+  -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat;
+  mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/contain no-repeat; }
+.ktile .ke { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; font-size: 17px; flex: none; background: var(--i-fill); order: -1; }
+.ktile.red .ke { background: var(--i-red); }
+.ktile b { font-size: 16px; font-weight: 400; flex: 1; min-width: 0; }
+.ktile small { font-size: 15px; color: var(--i-sec); max-width: 48%; text-align: right; }
+/* 記帳：上面輸入，下面每天一組 */
+.expadd { background: var(--i-card); border-radius: 12px; padding: 12px 14px 14px; }
+.expadd .inp.big { font-size: 28px; font-weight: 700; height: 56px; background: none; padding-left: 4px; }
+.extot { margin: 22px 4px 4px; font-size: 15px; color: var(--i-sec); }
+.extot b { display: block; font-size: 34px; font-weight: 700; color: var(--i-ink); font-variant-numeric: tabular-nums; }
+.extot small { display: block; font-size: 13px; color: var(--i-sec); }
+.exday { border: 0 !important; display: flex; justify-content: space-between; margin: 22px 16px 7px; padding: 0; font-size: 13px; color: var(--i-sec); }
+.exday b { font-weight: 400; }
+.exi { background: var(--i-card); padding: 10px 12px 10px 16px; min-height: 52px; display: flex; align-items: center; gap: 12px; position: relative; border: 0 !important; }
+.exday + .exi { border-radius: 12px 12px 0 0; }
+.exi:not(:has(+ .exi)) { border-radius: 0 0 12px 12px; }
+.exday + .exi:not(:has(+ .exi)) { border-radius: 12px; }
+.exi + .exi::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--i-sep); }
+.exi .c { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--i-blue-soft); color: var(--i-blue); flex: none; }
+.exi b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.exi small { display: block; font-size: 13px; color: var(--i-sec); }
+.exi .x { color: var(--i-ter); }
+/* 分帳（split.js 用的 dl- 清單本來就是 iOS 分組清單，這裡統一顏色和字級） */
+.dl-h { font-size: 13px; font-weight: 400; color: var(--i-sec); margin: 24px 16px 7px; }
+.dl-group { padding: 0 16px; border-radius: 12px; }
+.dl-row { border-bottom: 0 !important; position: relative; font-size: 16px; }
+.dl-row + .dl-row::before { content: ""; position: absolute; top: 0; right: -16px; left: 0; height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--i-sep); }
+.dl-big { font-size: 34px; }
+.lbl2 { font-size: 13px; font-weight: 400; color: var(--i-sec); margin: 14px 4px 7px; }
+
+/* 底部彈出、選單、提示 */
+.dim { background: rgba(0, 0, 0, .3); }
+.sheet { background: var(--i-bg); border-radius: 14px 14px 0 0; }
+.sheet .grab span { width: 36px; height: 5px; background: var(--i-fill2); }
+.sh-head b { font-size: 20px; font-weight: 700; }
+.sh-body .box, .sh-body .dl-group { background: var(--i-card); }
+.menu { border: 0 !important; border-radius: 13px; background: var(--i-card); box-shadow: 0 10px 40px rgba(0,0,0,.2); padding: 0; overflow: hidden; }
+.menu button { border-radius: 0; font-size: 16px; padding: 12px 16px; position: relative; }
+.menu button + button::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; transform: scaleY(.5); background: var(--i-sep); }
+.menu button.danger { color: var(--i-red); }
+.toast { background: rgba(30, 30, 30, .88); color: #fff; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 15px; }
+/* 問答 */
+.qcard, .res, .who, .mode, .hot, .qdone { border: 0 !important; box-shadow: none !important; background: var(--i-card); border-radius: 12px; }
+.who.on, .mode.on { box-shadow: 0 0 0 2px var(--i-blue) !important; background: var(--i-card); }
+.askbar { background: var(--i-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: .5px solid var(--i-sep); }
+.stepper button { border: 0 !important; background: var(--i-fill); color: var(--i-blue); }
+.mapchip { border: 0 !important; background: var(--i-bar); color: var(--i-blue); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+@media (min-width: 720px) { .trip .panel { border-left: .5px solid var(--i-sep) !important; border-radius: 0; } }

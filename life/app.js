@@ -65,7 +65,23 @@
   const fromLabel = () => ({today: "今天", life: "生活", money: "理財", fun: "娛樂", tools: "工具"}[tabs ? tabs.current : "today"] || "返回");
   // 推進頁的外框：標題列（返回＋標題＋右邊按鈕）＋可捲動內容
   const pageHtml = (title, from, right = "") => `<header class="top"><button class="back">${icon("back")}${esc(from || fromLabel())}</button>
-    <span class="ttl">${esc(title)}</span>${right || '<span class="sp"></span>'}</header><div class="scroll"><div data-body></div></div>`;
+    <span class="ttl">${esc(title)}</span>${right || '<span class="sp"></span>'}</header><div class="scroll"><h1 class="lt plt">${esc(title)}</h1><div data-body></div></div>`;
+  // iOS 設定那種分組清單：每列左邊加一個彩色小圖示（只加圖示，按鈕和資料都沒動）
+  const IOS_IC = {city: ["pin", "blue"], cityauto: ["home", "blue"], home: ["home", "orange"], quick: ["star", "yellow"], sumprev: ["bell", "red"],
+    export: ["upload", "green"], import: ["download", "indigo"], refresh: ["db", "gray"], diag: ["gauge", "teal"],
+    tdx: ["bus", "green"], cwa: ["key", "blue"], moenv: ["leaf", "mint"], gemini: ["spark", "purple"],
+    test: ["bell", "red"], battery: ["gauge", "green"], bk: ["upload", "blue"], rs: ["download", "indigo"], paste: ["book", "brown"], folder: ["box", "orange"], img: ["trash", "gray"]};
+  const IOS_TXT = [[/傘/, "info", "blue"], [/繳費/, "coin", "green"], [/垃圾車/, "bus", "brown"], [/停水停電/, "info", "teal"], [/發票|樂透/, "star", "yellow"],
+    [/摘要/, "bell", "red"], [/備份/, "clock", "indigo"], [/通知/, "bell", "red"]];
+  function iosRows(root) {
+    if (!window.IOS) return;
+    $$(".setrow", root).forEach(r => {
+      if (r.querySelector(":scope > .ii") || r.classList.contains("sumtime")) return;
+      let m = IOS_IC[r.dataset.k || r.dataset.key || r.dataset.nxk];
+      if (!m) { const t = (r.querySelector("b") || {}).textContent || "", f = IOS_TXT.find(x => x[0].test(t)); m = f ? [f[1], f[2]] : ["gear", "gray"]; }
+      r.insertAdjacentHTML("afterbegin", `<span class="ii c-${m[1]}">${IOS.ic(m[0])}</span>`);
+    });
+  }
 
   // ── 功能清單：id → [名稱, 圖示字, 顏色]；PAGES 有的是新版頁，公車開新版公車 App，其他開舊版那一頁 ──
   const F = {
@@ -1259,6 +1275,7 @@
           `版本 ${esc(APP_VER)}・${esc(M.version || "")}`}</div>`;
       if (PH) bindPhoneSettings(body, draw);
       if (window.NEXT) NEXT.bindSettings(body, draw);
+      iosRows(body);
       $("[data-k=diag]", body).onclick = () => PAGES.diag && PAGES.diag("設定");
       if ($("[data-sum]", body)) $("[data-sum]", body).onclick = async () => {
         S.sum = Object.assign(sumCfg(), {on: !sc.on}); save(); draw();
@@ -1388,6 +1405,7 @@
   // ════════════ 啟動 ════════════
   if (window.top !== window.self) document.body.classList.add("inframe");   // 在我的助手裡
   UI.init($("#app"));
+  if (window.IOS) IOS.lt({host: ".screen.push, .pane"});   // 大標題往下捲縮成上面置中的小標題（推進頁和分頁都算）
   $("#btn-set").innerHTML = icon("gear");
   $("#btn-set").onclick = openSettings;
   const first = new URLSearchParams(location.search).get("tab");

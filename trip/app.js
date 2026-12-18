@@ -4,7 +4,7 @@
 // 地圖：Leaflet（放在 APK 裡）＋ CARTO／OpenStreetMap 圖磚；地名查座標用 Nominatim（一秒最多 1 次、有快取）。
 // 導航、訂房搜尋一律開 Google 地圖／訂房網站的網址，不用任何地圖 API。時間都是估計。
 "use strict";
-const VERSION = "2.0";
+const VERSION = "2.1";
 
 /* ===== 設定值 ===== */
 const K = {
@@ -199,14 +199,16 @@ function renderHome() {
     <p>選地點、天數和想怎麼玩，AI 幫你一天一天排好，上地圖、算好時間。</p>
     <button class="btn main" data-act="new">＋ 規劃新旅程</button></div>`;
   if (!key) h += `<div class="notice"><span style="font-size:22px">🔑</span><div class="grow">先在設定貼上你自己的 Gemini 金鑰（免費申請），AI 才能幫你排。</div><button class="btn line small" data-act="go-settings">去設定</button></div>`;
-  h += `<div class="sect"><h3>我的旅程</h3><small>${trips.length ? trips.length + " 趟" : ""}</small></div>`;
+  h += `<div class="sect isect"><h3>我的旅程</h3><small>${trips.length ? trips.length + " 趟" : ""}</small></div>`;
   if (!trips.length) h += `<div class="empty">還沒有旅程。排好的行程會自動存在這裡。</div>`;
+  if (trips.length) h += `<div class="ig tlist">`;
   trips.forEach((t, i) => {
     const n = t.days.reduce((a, d) => a + d.stops.length, 0);
     const when = t.date ? `${dateLabel(t.date)} 出發` : "不限日期";
     h += `<div class="tcwrap"><button class="tripcard" data-act="open-trip" data-id="${esc(t.id)}"><span class="em" style="background:${dayColor(i)}55">${esc(tripEmoji(t))}</span>
       <span class="grow" style="min-width:0"><b>${esc(t.title || t.dest?.name || "旅程")}</b><small>${t.days.length} 天 · ${n} 站 · ${t.mode === "drive" ? "開車" : "大眾運輸"} · ${when}</small></span></button><button class="tcmore" data-act="trip-card-menu" data-id="${esc(t.id)}" aria-label="更多">⋯</button></div>`;
   });
+  if (trips.length) h += `</div>`;
   h += `<p class="hint" style="text-align:center;margin-top:18px">行程規劃 ${VERSION} · 時間、價格都是估計，出發前以官方資訊為準</p>`;
   $("#home-body").innerHTML = h;
 }
@@ -2100,28 +2102,37 @@ async function geoFix(T) {
 }
 
 /* ===== 設定 ===== */
-function renderSettings() {
-  const k = getKey();
-  $("#set-body").innerHTML = `
-    <div class="setcard"><h3>Gemini 金鑰</h3><p>AI 排行程用你自己的 Google Gemini 免費金鑰。金鑰只存在這支手機，App 只會把它送給 Google 的 Gemini。</p>
-      ${k ? `<p class="keyok">✓ 已設定（結尾 ${esc(k.slice(-4))}）</p>` : ""}
-      <input class="inp" id="set-key" type="password" autocomplete="off" placeholder="${k ? "貼上新的金鑰來更換" : "貼上金鑰（AIza 開頭）"}">
-      <div class="acts"><button class="btn main small" data-act="key-save">儲存</button><button class="btn line small" data-act="key-test" ${k ? "" : "disabled"}>測試金鑰</button><button class="btn line small" data-act="key-get">去申請金鑰</button>${k ? `<button class="btn line small" data-act="key-del">刪除金鑰</button>` : ""}</div>
-      <p class="hint">今天用了 ${usage()} / ${AI_PER_DAY} 次</p></div>
-    <div class="setcard"><h3>AI 模型</h3><p>用 Google 的 ${AI_MODELS[0]}，思考調到最少：回得快，地點和店名也比最快的 Lite 版準。它忙線或不能用時，會自動改用 ${AI_MODELS.slice(1).join("、")}；全部都忙時，倒數後自動再試 ${AI_RETRY.length} 次（不多算 AI 次數）。</p>
-      <p class="hint">${AI_LAST ? `剛剛回答的是 ${esc(AI_LAST)}` : "這次開 App 還沒用過 AI"}</p></div>
-    ${typeof homeAirCard === "function" ? homeAirCard() : ""}
-    <div class="setcard"><h3>字體大小</h3><p>整個 App 的字一起放大或縮小，會記住你的選擇。</p><div data-textsize></div></div>
-    <div class="setcard"><h3>地圖樣式</h3><p>柔和：顏色淡一點，地圖上的站比較清楚；標準：OpenStreetMap 原本的顏色。深色模式會自動調暗。</p>
-      <div class="seg"><button class="${load(K.tiles, "soft") === "soft" ? "on" : ""}" data-act="tiles" data-v="soft">柔和</button><button class="${load(K.tiles, "soft") === "osm" ? "on" : ""}" data-act="tiles" data-v="osm">標準</button></div></div>
-    <div class="setcard"><h3>住宿最低評分</h3><p>AI 推薦住宿時，Google 評分低於這個分數的不列出。分數是 AI 知道的，不是即時的，訂之前點「看評價」確認。</p>
-      <div class="seg">${RATES.map(r => `<button class="${minRate() === r ? "on" : ""}" data-act="min-rate" data-v="${r}">${r.toFixed(1)}</button>`).join("")}</div></div>
-    <div class="setcard"><h3>大眾運輸班表</h3><p>大眾運輸的每一段，App 會用 Transitous（免費、不用金鑰的開放資料服務；台灣的資料來自交通部 TDX）查真的班表：搭哪一班車、幾點、在哪一站上下車，時間照那班車重算。查不到（那裡沒有資料、日期太遠、沒網路）就顯示 AI 估的搭法，標「估計」。</p>
-      <div class="seg"><button class="${ttOn() ? "on" : ""}" data-act="tt-on" data-v="1">查班表</button><button class="${ttOn() ? "" : "on"}" data-act="tt-on" data-v="0">不查</button></div>
-      <p class="hint">今天查了 ${ttUsed()} / ${TT_PER_DAY} 次</p></div>
-    <div class="setcard"><h3>資料和離線</h3><p>行程、打包清單、天氣都只存在這支手機；看過的地圖也會存起來（最多約 200MB），沒網路時一樣能看。刪掉 App 就會一起不見。</p>
-      <div class="acts"><button class="btn line small" data-act="clear-trips">刪除全部行程</button></div></div>
-    <p class="hint" style="text-align:center">行程規劃 ${VERSION}<br>地圖和地名資料 © OpenStreetMap 貢獻者（ODbL）· 地名查詢 Nominatim · 天氣 Open-Meteo · 班表 Transitous（transitous.org）· 匯率 Rates By Exchange Rate API（open.er-api.com）· 地圖程式 Leaflet</p>`;
+function renderSettings() {   // iOS 分組清單：每個設定一組，說明放在組的下面
+  const k = getKey(), I = IOS, ic = IOS.ic, tiles = load(K.tiles, "soft");
+  const seg = (items) => `<div class="seg">${items}</div>`;
+  $("#set-body").innerHTML = `<h1 class="lt">設定</h1>` +
+    I.group("Gemini 金鑰",
+      I.row({icon: ic("key"), color: "blue", title: "金鑰", value: k ? `已設定（結尾 ${esc(k.slice(-4))}）` : "還沒設定"}) +
+      `<div class="ir col"><input class="inp" id="set-key" type="password" autocomplete="off" placeholder="${k ? "貼上新的金鑰來更換" : "貼上金鑰（AIza 開頭）"}"><button class="btn main small" data-act="key-save">儲存</button></div>` +
+      I.row({icon: ic("check"), color: "green", title: "測試金鑰", attrs: `data-act="key-test" ${k ? "" : "disabled"}`}) +
+      I.row({icon: ic("link"), color: "gray", title: "去申請金鑰", attrs: `data-act="key-get"`}) +
+      I.row({icon: ic("gauge"), color: "orange", title: "今天用了", value: `${usage()} / ${AI_PER_DAY} 次`}) +
+      (k ? I.row({title: `<span class="ilink red">刪除金鑰</span>`, attrs: `data-act="key-del"`, chev: false}) : ""),
+      "AI 排行程用你自己的 Google Gemini 免費金鑰。金鑰只存在這支手機，App 只會把它送給 Google 的 Gemini。") +
+    I.group("AI 模型",
+      I.row({icon: ic("spark"), color: "purple", title: "使用的模型", value: esc(AI_MODELS[0])}) +
+      I.row({icon: ic("clock"), color: "gray", title: "剛剛回答的", value: AI_LAST ? esc(AI_LAST) : "這次還沒用過"}),
+      `思考調到最少：回得快，地點和店名也比最快的 Lite 版準。它忙線或不能用時，會自動改用 ${AI_MODELS.slice(1).join("、")}；全部都忙時，倒數後自動再試 ${AI_RETRY.length} 次（不多算 AI 次數）。`) +
+    (typeof homeAirCard === "function" ? homeAirCard() : "") +
+    I.group("字體大小", `<div data-textsize></div>`, "整個 App 的字一起放大或縮小，會記住你的選擇。", "pad") +
+    I.group("地圖樣式", seg(`<button class="${tiles === "soft" ? "on" : ""}" data-act="tiles" data-v="soft">柔和</button><button class="${tiles === "osm" ? "on" : ""}" data-act="tiles" data-v="osm">標準</button>`),
+      "柔和：顏色淡一點，地圖上的站比較清楚；標準：OpenStreetMap 原本的顏色。深色模式會自動調暗。", "pad") +
+    I.group("住宿最低評分", seg(RATES.map(r => `<button class="${minRate() === r ? "on" : ""}" data-act="min-rate" data-v="${r}">${r.toFixed(1)}</button>`).join("")),
+      "AI 推薦住宿時，Google 評分低於這個分數的不列出。分數是 AI 知道的，不是即時的，訂之前點「看評價」確認。", "pad") +
+    I.group("大眾運輸班表",
+      I.row({icon: ic("bus"), color: "green", title: "查真的班表", value: I.sw(ttOn(), `data-act="tt-on" data-v="${ttOn() ? 0 : 1}"`, "查真的班表")}) +
+      I.row({icon: ic("gauge"), color: "orange", title: "今天查了", value: `${ttUsed()} / ${TT_PER_DAY} 次`}),
+      "大眾運輸的每一段，App 會用 Transitous（免費、不用金鑰的開放資料服務；台灣的資料來自交通部 TDX）查真的班表：搭哪一班車、幾點、在哪一站上下車，時間照那班車重算。查不到（那裡沒有資料、日期太遠、沒網路）就顯示 AI 估的搭法，標「估計」。") +
+    I.group("資料和離線",
+      I.row({icon: ic("trash"), color: "red", title: `<span class="ilink red">刪除全部行程</span>`, attrs: `data-act="clear-trips"`, chev: false}),
+      "行程、打包清單、天氣都只存在這支手機；看過的地圖也會存起來（最多約 200MB），沒網路時一樣能看。刪掉 App 就會一起不見。") +
+    I.group("關於", I.row({icon: ic("info"), color: "gray", title: "版本", value: `行程規劃 ${VERSION}`}),
+      "地圖和地名資料 © OpenStreetMap 貢獻者（ODbL）· 地名查詢 Nominatim · 天氣 Open-Meteo · 班表 Transitous（transitous.org）· 匯率 Rates By Exchange Rate API（open.er-api.com）· 地圖程式 Leaflet");
 }
 async function testKey() {
   const k = getKey(); if (!k) return;

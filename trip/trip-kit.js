@@ -539,8 +539,8 @@ function flightParse(res) {
 
 function homeAirCard() {
   const v = homeAirSet();
-  return `<div class="setcard"><h3>出國的出發機場</h3><p>規劃出國行程時，第 1 天第一站是從這個機場出發的航班。自動：照你填的出發地選最近、有飛那條航線的機場（台南、高雄、屏東一帶用高雄 KHH，沒有航線就用桃園）。</p>
-      <div class="seg">${[["auto", "自動"], ...HOME_AIRS.map(c => [c, airShort(c)])].map(([c, n]) => `<button class="${v === c ? "on" : ""}" data-act="home-air" data-v="${c}">${n}</button>`).join("")}</div></div>`;
+  return IOS.group("出國的出發機場", `<div class="seg">${[["auto", "自動"], ...HOME_AIRS.map(c => [c, airShort(c)])].map(([c, n]) => `<button class="${v === c ? "on" : ""}" data-act="home-air" data-v="${c}">${n}</button>`).join("")}</div>`,
+      "規劃出國行程時，第 1 天第一站是從這個機場出發的航班。自動：照你填的出發地選最近、有飛那條航線的機場（台南、高雄、屏東一帶用高雄 KHH，沒有航線就用桃園）。", "pad");
 }
 
 /* ===== 旅途中分頁 ===== */

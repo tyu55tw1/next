@@ -1,0 +1,230 @@
+/* ===== 共用部分（行程規劃、一週餐桌、生活助手三個 App 一模一樣，跟公車新版 2.3 的 ios.css 同一套）=====
+   iPhone 內建 App 的樣子：灰底白卡（深色純黑底深灰卡）、iOS 分組清單、藍色主要按鈕、綠色開關。
+   字級 34 大標題／22 區段標題／16–17 內文／13 灰色說明。字都寫 px，字體大小（小／中／大）會跟著變。 */
+:root {
+  --i-bg: #F2F2F7; --i-card: #FFFFFF; --i-card2: #F2F2F7; --i-ink: #000000; --i-ink2: #3C3C43;
+  --i-sec: rgba(60, 60, 67, .6); --i-ter: rgba(60, 60, 67, .3); --i-sep: rgba(60, 60, 67, .2);
+  --i-fill: rgba(118, 118, 128, .12); --i-fill2: rgba(118, 118, 128, .2); --i-press: #E5E5EA;
+  --i-blue: #007AFF; --i-green: #34C759; --i-orange: #FF9500; --i-red: #FF3B30; --i-purple: #AF52DE; --i-indigo: #5856D6;
+  --i-teal: #30B0C7; --i-pink: #FF2D55; --i-yellow: #FFCC00; --i-gray: #8E8E93; --i-brown: #A2845E; --i-mint: #00C7BE;
+  --i-blue-soft: rgba(0, 122, 255, .1); --i-soon: #E07800; --i-soon-bg: rgba(255, 149, 0, .15);
+  --i-bar: rgba(249, 249, 249, .86); --i-chev: #C4C4C7; --i-thumb: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --i-bg: #000000; --i-card: #1C1C1E; --i-card2: #2C2C2E; --i-ink: #FFFFFF; --i-ink2: #EBEBF5;
+    --i-sec: rgba(235, 235, 245, .6); --i-ter: rgba(235, 235, 245, .3); --i-sep: rgba(84, 84, 88, .65);
+    --i-fill: rgba(118, 118, 128, .24); --i-fill2: rgba(118, 118, 128, .32); --i-press: #2C2C2E;
+    --i-blue: #0A84FF; --i-green: #30D158; --i-orange: #FF9F0A; --i-red: #FF453A; --i-purple: #BF5AF2; --i-indigo: #5E5CE6;
+    --i-teal: #40C8E0; --i-pink: #FF375F; --i-yellow: #FFD60A; --i-brown: #AC8E68; --i-mint: #63E6E2;
+    --i-blue-soft: rgba(10, 132, 255, .2); --i-soon: #FF9F0A; --i-soon-bg: rgba(255, 159, 10, .2);
+    --i-bar: rgba(22, 22, 23, .86); --i-chev: #5A5A5E; --i-thumb: #636366;
+  }
+}
+:root[data-theme="dark"] {
+  --i-bg: #000000; --i-card: #1C1C1E; --i-card2: #2C2C2E; --i-ink: #FFFFFF; --i-ink2: #EBEBF5;
+  --i-sec: rgba(235, 235, 245, .6); --i-ter: rgba(235, 235, 245, .3); --i-sep: rgba(84, 84, 88, .65);
+  --i-fill: rgba(118, 118, 128, .24); --i-fill2: rgba(118, 118, 128, .32); --i-press: #2C2C2E;
+  --i-blue: #0A84FF; --i-green: #30D158; --i-orange: #FF9F0A; --i-red: #FF453A; --i-purple: #BF5AF2; --i-indigo: #5E5CE6;
+  --i-teal: #40C8E0; --i-pink: #FF375F; --i-yellow: #FFD60A; --i-brown: #AC8E68; --i-mint: #63E6E2;
+  --i-blue-soft: rgba(10, 132, 255, .2); --i-soon: #FF9F0A; --i-soon-bg: rgba(255, 159, 10, .2);
+  --i-bar: rgba(22, 22, 23, .86); --i-chev: #5A5A5E; --i-thumb: #636366;
+}
+html, body { background: var(--i-bg); color: var(--i-ink); }
+body { font-family: -apple-system, system-ui, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+
+/* iOS 分組清單：.ih 群組標題、.ig 白色圓角群組、.ir 一列、.ii 左邊彩色小圖示、.ichev 右邊灰色 >、.if 群組下面的灰色說明 */
+.ih { font-size: 13px; color: var(--i-sec); margin: 24px 16px 7px; font-weight: 400; text-transform: none; }
+.ig { background: var(--i-card); border: 0 !important; border-radius: 12px; overflow: hidden; margin: 0; padding: 0; box-shadow: none; }
+.ig.pad { padding: 12px 16px; }
+.ig + .ig { margin-top: 18px; }
+.if { font-size: 13px; color: var(--i-sec); margin: 7px 16px 0; line-height: 1.45; }
+.ir { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 16px; position: relative; text-align: left;
+  color: var(--i-ink); background: none; border: 0; font: inherit; box-sizing: border-box; }
+.ir + .ir::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--i-sep); }
+.ir + .ir:has(.ii)::before { left: 58px; }
+button.ir:active { background: var(--i-press); }
+.ir.col { flex-direction: column; align-items: stretch; gap: 8px; }
+.ii { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: #fff; flex: none; background: var(--i-gray); font-size: 17px; line-height: 1; }
+.ii svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.c-blue { background: var(--i-blue); } .c-green { background: var(--i-green); } .c-orange { background: var(--i-orange); } .c-red { background: var(--i-red); }
+.c-purple { background: var(--i-purple); } .c-indigo { background: var(--i-indigo); } .c-teal { background: var(--i-teal); } .c-gray { background: var(--i-gray); }
+.c-pink { background: var(--i-pink); } .c-yellow { background: var(--i-yellow); } .c-brown { background: var(--i-brown); } .c-mint { background: var(--i-mint); }
+.it { flex: 1; min-width: 0; }
+.it b { display: block; font-size: 16px; font-weight: 400; line-height: 1.3; }
+.it small { display: block; font-size: 13px; color: var(--i-sec); margin-top: 2px; line-height: 1.35; }
+.iv { color: var(--i-sec); font-size: 16px; text-align: right; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.iv.num, .num { font-variant-numeric: tabular-nums; }
+.ichev { color: var(--i-chev); display: inline-flex; flex: none; margin-left: -2px; }
+.ichev svg { width: 8px; height: 13px; }
+.ilink { color: var(--i-blue); }
+.ilink.red { color: var(--i-red); }
+
+/* iOS 開關 */
+.isw { position: relative; width: 51px; height: 31px; border-radius: 999px; background: var(--i-fill2); flex: none; transition: background .2s; border: 0; padding: 0; }
+.isw i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06); transition: transform .2s; }
+.isw.on { background: var(--i-green); }
+.isw.on i { transform: translateX(20px); }
+
+/* 大標題、區段標題、膠囊 */
+.lt { font-size: 34px; font-weight: 700; line-height: 1.2; margin: 2px 4px 14px; letter-spacing: .2px; color: var(--i-ink); }
+.isect { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 4px 8px; }
+.isect h3 { font-size: 22px; font-weight: 700; margin: 0; }
+.isect small { font-size: 13px; color: var(--i-sec); }
+.cap { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; line-height: 1.3; }
+.cap.blue { background: var(--i-blue-soft); color: var(--i-blue); }
+.cap.soon, .cap.orange { background: var(--i-soon-bg); color: var(--i-soon); }
+.cap.red { background: var(--i-red); color: #fff; }
+.cap.green { background: rgba(52, 199, 89, .15); color: var(--i-green); }
+
+/* 往下捲時的上方小標題列（毛玻璃） */
+.ibar { background: var(--i-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: inset 0 -.5px 0 var(--i-sep); }
+
+/* 下方分頁列：細線圖示＋小字，選中變藍 */
+.itabbar { background: var(--i-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: .5px solid var(--i-sep); }
+
+/* ===== 生活助手自己的部分：把原本的卡片、分頁列、設定、記帳排成 iOS 的樣子（功能和按鈕都沒變） ===== */
+:root, :root:not([data-theme="light"]), :root[data-theme] {
+  --bg: var(--i-bg); --surface: var(--i-card); --surface2: var(--i-card2); --ink: var(--i-ink); --muted: var(--i-sec); --line: var(--i-sep);
+  --accent: var(--i-blue); --accent-ink: #fff; --accent-soft: var(--i-blue-soft); --led: var(--i-orange); --hot: var(--i-red); --ok: var(--i-green);
+  --fill: var(--i-fill); --seg-on: var(--i-thumb); --tabbg: var(--i-bar); --shadow: none; --shadow-lg: none; --r: 12px;
+  --font-num: -apple-system, system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  --dl-bg: var(--i-bg); --dl-card: var(--i-card); --dl-ink: var(--i-ink); --dl-mute: var(--i-sec); --dl-sep: var(--i-sep); --dl-fill: var(--i-fill);
+  --dl-seg-on: var(--i-thumb); --dl-accent: var(--i-blue); --dl-accent-soft: var(--i-blue-soft); --dl-red: var(--i-red); --dl-green: var(--i-green); --dl-r: 12px;
+}
+body { font-size: 16px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* 分頁的大標題：34 號，往下捲縮成上面置中的 17 號小標題（毛玻璃＋細線） */
+.pane > .top { position: relative; transition: background .18s, box-shadow .18s; z-index: 2; }
+.pane > .top h1 { font-size: 34px; font-weight: 700; line-height: 1.2; transition: font-size .18s; }
+.pane > .top .sub { font-size: 13px; color: var(--i-sec); }
+.pane > .top .iconbtn { background: transparent; color: var(--i-blue); }
+.pane.lt-line > .top, .screen.push.lt-line > .top { background: var(--i-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: inset 0 -.5px 0 var(--i-sep); }
+.pane.lt-sm > .top { min-height: 46px; padding-bottom: 8px; }
+.pane.lt-sm > .top .grow { position: absolute; left: 60px; right: 60px; bottom: 11px; text-align: center; }
+.pane.lt-sm > .top h1 { font-size: 17px; font-weight: 600; }
+.pane.lt-sm > .top .sub { display: none; }
+.pane.lt-sm > .top .iconbtn { margin-left: auto; }
+/* 推進頁：上面是返回和置中的小標題（往下捲才出現），內容最上面是大標題 */
+.screen.push > .top { transition: background .18s, box-shadow .18s; z-index: 2; }
+.screen.push > .top .ttl { font-size: 17px; font-weight: 600; transition: opacity .18s; }
+.screen.push:has(.plt) > .top .ttl { opacity: 0; }
+.screen.push.lt-sm > .top .ttl { opacity: 1; }
+.lt.plt { margin: 0 4px 10px; }
+.back { color: var(--i-blue); font-weight: 400; font-size: 17px; }
+.iconbtn { background: transparent !important; border: 0; color: var(--i-blue); }
+.textbtn { color: var(--i-blue); text-decoration: none; font-weight: 400; font-size: 17px; }
+
+/* 下方分頁列：細線圖示＋小字，選中變藍 */
+.tabs { background: var(--i-bar); border-top: .5px solid var(--i-sep); }
+.tabs button { color: var(--i-gray); font-size: 10px; font-weight: 500; padding: 7px 0 6px; }
+.tabs button svg { width: 26px; height: 26px; stroke-width: 1.6; }
+.tabs button[aria-selected="true"] { color: var(--i-blue); }
+@media (min-width: 600px) { .tabs { border-top: 0; border-right: .5px solid var(--i-sep); } .tabs button[aria-selected="true"] { background: var(--i-blue-soft); } }
+
+/* 區段標題：灰色小字，跟 iOS 分組清單上面的一樣 */
+.label { font-size: 13px; font-weight: 400; color: var(--i-sec); letter-spacing: 0; margin: 24px 16px 7px; }
+.label > span:first-child::before { display: none; }
+.label > span + span { color: var(--i-sec); font-size: 13px; font-weight: 400; }
+.label a, .label button { color: var(--i-blue); font-size: 15px; font-weight: 400; }
+.grouph { font-size: 13px; font-weight: 400; color: var(--i-sec); margin: 18px 16px 7px; }
+.cap { font-size: 13px; color: var(--i-sec); }
+
+/* 卡片：白色圓角、沒有陰影（深色是深灰卡） */
+.card, .cardlist { background: var(--i-card); border-radius: 12px; box-shadow: none !important; border: 0; }
+.card { padding: 14px 16px; }
+.cardlist { padding: 0 16px; overflow: hidden; }
+.note, .note.bad { background: var(--i-card); box-shadow: none; border-left: 0; border-radius: 12px; }
+.note { box-shadow: inset 3px 0 0 var(--i-orange); } .note.bad { box-shadow: inset 3px 0 0 var(--i-red); }
+.allok { background: var(--i-card) !important; color: var(--i-sec); }
+.todo.red { box-shadow: inset 3px 0 0 var(--i-red) !important; } .todo.amber { box-shadow: inset 3px 0 0 var(--i-orange) !important; }
+.todo .w b { font-size: 16px; font-weight: 600; } .todo .w span { font-size: 13px; color: var(--i-sec); }
+.press:active { transform: none; opacity: .7; }
+.card.press:active, .todo.press:active { transform: none; }
+
+/* 彩色小圖示：iOS 系統色，平的、沒有亮面 */
+.ic { box-shadow: none !important; text-shadow: none; font-weight: 600; }
+.ic::after { display: none; }
+.c1 { background: var(--i-blue); } .c2 { background: var(--i-indigo); } .c3 { background: var(--i-brown); } .c4 { background: var(--i-red); }
+.c5 { background: var(--i-purple); } .c6 { background: var(--i-orange); } .c7 { background: var(--i-teal); } .c8 { background: var(--i-pink); }
+
+/* 首頁格子：白色圓角卡片裡排 App 圖示 */
+.card.grid { padding: 18px 8px 14px; gap: 18px 4px; }
+.app-ic { font-size: 12px; color: var(--i-ink); gap: 6px; }
+.app-ic .ic { width: 56px; height: 56px; border-radius: 13px; font-size: 22px; }
+.app-ic .old { background: var(--i-fill); border: 0; color: var(--i-sec); }
+
+/* iOS 分組清單：設定、記帳每一筆、各種清單 */
+.setrow, .rowi { position: relative; border-bottom: 0 !important; min-height: 48px; padding: 10px 0; }
+.setrow .w, .rowi .w { flex: 1; }
+.setrow .w b { font-size: 16px; font-weight: 400; } .setrow .w span { font-size: 13px; color: var(--i-sec); }
+.rowi .w b { font-size: 16px; font-weight: 400; } .rowi .w span { font-size: 13px; color: var(--i-sec); }
+.setrow .v { color: var(--i-sec); font-size: 16px; }
+.setrow .v svg, .chev { color: var(--i-chev); }
+.setrow .v svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.cardlist > .setrow:not(:last-child)::after, .cardlist > .rowi:not(:last-child)::after, .swipe:not(:last-child)::after {
+  content: ""; position: absolute; left: 0; right: -16px; bottom: 0; height: 1px; transform: scaleY(.5); background: var(--i-sep); z-index: 2; }
+.cardlist > .setrow:has(> .ii):not(:last-child)::after { left: 42px; }
+.cardlist > .rowi:has(> .ic):not(:last-child)::after, .swipe:not(:last-child)::after { left: 42px; }
+.setrow > .ii { margin-right: -2px; }
+.rowi .ic, .erow .ic { width: 30px; height: 30px; border-radius: 7px; font-size: 13px; }
+.rowi .m { font-family: inherit; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.swipe { border-bottom: 0 !important; }
+.swipe .rowi { background: var(--i-card); }
+.swipe .acts2 .e { background: var(--i-gray); } .swipe .acts2 .d { background: var(--i-red); }
+button.setrow:active, .rowi[role="button"]:active { opacity: 1; background: var(--i-press); }
+
+/* 按鈕、開關、分段 */
+.btn { border-radius: 12px; font-weight: 600; font-size: 17px; background: var(--i-blue); color: #fff; }
+.btn.ghost { background: var(--i-fill) !important; color: var(--i-blue) !important; border: 0 !important; }
+.btn.danger { background: var(--i-fill) !important; color: var(--i-red) !important; border: 0 !important; }
+.switch { width: 51px; height: 31px; background: var(--i-fill2); }
+.switch::after { top: 2px; left: 2px; width: 27px; height: 27px; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06); }
+.switch[aria-checked="true"] { background: var(--i-green); }
+.seg { background: var(--i-fill); border: 0; border-radius: 9px; padding: 2px; }
+.seg button { color: var(--i-ink); font-weight: 500; border-radius: 7px; }
+.seg button[aria-pressed="true"] { background: var(--i-thumb); color: var(--i-ink); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+.chip { background: var(--i-fill); border: 0; }
+.chip[aria-pressed="true"] { background: var(--i-blue); color: #fff; }
+.tile { background: var(--i-fill); border: 0; font-weight: 600; }
+.tile[aria-pressed="true"] { background: var(--i-blue); color: #fff; }
+.field, .inl { background: var(--i-fill) !important; border: 0 !important; border-radius: 10px; }
+.fab { background: var(--i-blue) !important; box-shadow: 0 6px 16px -6px rgba(0,0,0,.35) !important; color: #fff; }
+.sheet { background: var(--i-bg); border-radius: 12px 12px 0 0; }
+.sheet .sh-title { font-size: 17px; font-weight: 600; }
+.sheet .card, .sheet .cardlist { background: var(--i-card); }
+.toast { background: rgba(30, 30, 30, .9); color: #fff; }
+
+/* 記帳：月份、大的本月花費、分類比例、每天一組 */
+.calnav b { font-size: 17px; font-weight: 600; }
+.calnav button { color: var(--i-blue); }
+.budget .sub { font-size: 13px; color: var(--i-sec); }
+.budget .big { font-family: inherit; font-size: 34px; font-weight: 700; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+.budget .big small { font-size: 15px; color: var(--i-sec); }
+.budget .bar, .bar { background: var(--i-fill); }
+.budget .bar i { background: var(--i-blue); } .budget .bar i.over { background: var(--i-red); }
+.budget .row2 { font-size: 13px; color: var(--i-sec); }
+.catbar { font-size: 15px; padding: 6px 0; }
+.catbar .b { background: var(--i-fill); }
+.catbar .v { font-family: inherit; font-size: 15px; font-weight: 600; }
+.day { font-size: 13px; color: var(--i-sec); margin: 24px 16px 7px; }
+.upc { color: var(--i-red); } .dnc { color: var(--i-green); }
+
+/* 每月花費總結 */
+.ms-entry { min-height: 52px; }
+.ms-ic { width: 30px; height: 30px; border-radius: 7px; background: var(--i-green); font-size: 16px; }
+.ms-entry .w b { font-weight: 400; font-size: 16px; } .ms-entry .w span { font-size: 13px; color: var(--i-sec); }
+.ms-chev { color: var(--i-chev); }
+.ms-big { font-size: 34px; font-weight: 700; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+.ms-sub { color: var(--i-sec); }
+.ms-grid > div { background: var(--i-fill); border-radius: 10px; }
+.ms-grid b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ms-row { border-bottom: 0; position: relative; }
+.ms-row + .ms-row::before { content: ""; position: absolute; top: 0; left: 0; right: -16px; height: 1px; transform: scaleY(.5); background: var(--i-sep); }
+.ms-row b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ms-pts > div::before { background: var(--i-blue); }
+
+/* 圖表 */
+.nx-bars > span > i { background: var(--i-blue); }
+.nx-bars > span.over > i { background: var(--i-red); }
