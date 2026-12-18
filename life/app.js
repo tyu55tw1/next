@@ -1244,6 +1244,7 @@
         ${window.NEXT ? NEXT.settingsHtml(v) : ""}
         <div class="label"><span>外觀</span></div>
         <div class="seg" data-theme-seg>${[["auto", "跟手機"], ["light", "淺色"], ["dark", "深色"]].map(([v, t]) => `<button aria-pressed="${th === v}" data-v="${v}">${t}</button>`).join("")}</div>
+        <div class="label"><span>字體大小</span><span>會記住你的選擇</span></div><div data-textsize></div>
         <div class="label"><span>資料</span></div><div class="cardlist">
         ${PH ? phoneDataHtml(v) : ""}
         <button class="setrow press" data-k="export"><span class="w"><b>匯出記帳（Excel 檔或複製文字）</b><span>每行一筆，可以貼到備忘錄或 Excel 留底</span></span>${v((pref("ledger", []) || []).length + " 筆")}</button>

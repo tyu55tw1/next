@@ -744,11 +744,12 @@ const Plan = {
     if (!from || !to || from.lat == null || to.lat == null) return { err: { status: -3 } };
     const d = opt.depart && opt.depart > Date.now() ? opt.depart : new Date(Date.now() + 2 * 60000);
     const iso = `${ymd(d)}T${hm(d)}:00`;
-    const gc = pref === 'cheap' ? '0.0' : pref === 'balance' || pref === 'walk' ? '0.5' : '1.0';
+    const gc = pref === 'cheap' ? '0.0' : pref === 'balance' || pref === 'walk' || opt.rain ? '0.5' : '1.0';
+    const mile = opt.rain ? 8 : 15;   // 下雨少走路：兩頭最多走 8 分鐘
     const MODE = { thsr: [3], tra: [4], metro: [5], bus: [6, 7] };
     const modes = (opt.modes && opt.modes.length ? opt.modes : Object.keys(MODE)).flatMap(m => MODE[m] || []);
     const transit = modes.concat(modes.includes(6) ? [8, 9] : []).sort((a, b) => a - b).join(',');
-    const path = `maas/routing?origin=${from.lat},${from.lon}&destination=${to.lat},${to.lon}&gc=${gc}&top=4&transit=${transit}&transfer_time=0,60&depart=${q(iso)}&first_mile_mode=0&first_mile_time=15&last_mile_mode=0&last_mile_time=15`;
+    const path = `maas/routing?origin=${from.lat},${from.lon}&destination=${to.lat},${to.lon}&gc=${gc}&top=4&transit=${transit}&transfer_time=0,60&depart=${q(iso)}&first_mile_mode=0&first_mile_time=${mile}&last_mile_mode=0&last_mile_time=${mile}`;
     const r = await Live.get(path, { ttl: 60000 });
     if (!r.ok) return { err: r };
     const routes = ((r.data && r.data.data) || r.data || {}).routes || [];
@@ -781,7 +782,7 @@ const Plan = {
       return { min: Math.round((rt.travel_time || 0) / 60) || legs.reduce((a, l) => a + l.min, 0), start: rt.start_time, end: rt.end_time, price: rt.total_price, legs, src: secs };
     }).filter(x => x.legs.length);
     if (pref === 'transfer') out.sort((a, b) => a.legs.filter(l => l.mode !== 'walk').length - b.legs.filter(l => l.mode !== 'walk').length || a.min - b.min);
-    if (pref === 'walk') out.sort((a, b) => a.legs.filter(l => l.mode === 'walk').reduce((x, l) => x + l.min, 0) - b.legs.filter(l => l.mode === 'walk').reduce((x, l) => x + l.min, 0));
+    if (pref === 'walk' || opt.rain) out.sort((a, b) => a.legs.filter(l => l.mode === 'walk').reduce((x, l) => x + l.min, 0) - b.legs.filter(l => l.mode === 'walk').reduce((x, l) => x + l.min, 0));
     return { list: out };
   },
   /** 不用網路的備案：用手機裡的站牌找「一班公車直達」 */

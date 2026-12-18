@@ -346,7 +346,7 @@ UI.on('nearRefresh', () => Near.refresh(true));
 /* ====================== 查路線 ====================== */
 const RouteTab = {
   pick: null,
-  seg: 'bus', text: '', from: null, to: null, pref: LS.get('pref', 'balance'), modes: LS.get('modes', ['thsr', 'tra', 'bus', 'metro']), when: null, result: null, busy: false,
+  seg: 'bus', text: '', from: null, to: null, pref: LS.get('pref', 'balance'), modes: LS.get('modes', ['thsr', 'tra', 'bus', 'metro']), when: null, result: null, busy: false, rain: LS.get('rainMode', false),
   city: null,
   show() { RouteTab.render(); },
   hide() { },
@@ -363,9 +363,10 @@ const RouteTab = {
     } else {
       const pl = p => p ? esc(p.name) : '點這裡選';
       const ready = RouteTab.from && RouteTab.to;
-      h += `<div class="od"><button class="odf" data-act="pickPlace" data-arg="from"><small>起點</small><b>${pl(RouteTab.from)}</b></button><button class="swapbtn" data-act="swapPlan" aria-label="對調">${ic('swaph')}</button><button class="odf" data-act="pickPlace" data-arg="to"><small>終點</small><b>${pl(RouteTab.to)}</b></button></div>
+      h += OdFav.chips() + `<div class="od"><button class="odf" data-act="pickPlace" data-arg="from"><small>起點</small><b>${pl(RouteTab.from)}</b></button><button class="swapbtn" data-act="swapPlan" aria-label="對調">${ic('swaph')}</button><button class="odf" data-act="pickPlace" data-arg="to"><small>終點</small><b>${pl(RouteTab.to)}</b></button></div>
         <div class="lbl">搭什麼</div><div class="chips">${[['thsr', '高鐵'], ['tra', '台鐵'], ['bus', '公車'], ['metro', '捷運']].map(([k, n]) => `<button class="chip${RouteTab.modes.includes(k) ? ' on' : ''}" data-act="pmode" data-arg="${k}">${n}</button>`).join('')}</div>
         <div class="lbl">偏好</div><div class="seg">${[['fast', '最快'], ['balance', '平衡'], ['cheap', '最省錢']].map(([k, n]) => `<button class="${RouteTab.pref === k ? 'on' : ''}" data-act="pref" data-arg="${k}">${n}</button>`).join('')}</div>
+        <div class="chips" style="margin-top:4px"><button class="chip${RouteTab.rain ? ' on' : ''}" data-act="rainMode">☔ 下雨少走路${RouteTab.rain ? '（開）' : ''}</button></div>${RouteTab.rain ? '<div class="small mute" style="margin:-2px 2px 8px">兩頭走路限制在 8 分鐘內，結果照走路時間由少到多排。</div>' : ''}
         <div class="lbl" style="margin-top:4px">出發時間</div><div class="chips"><button class="chip${RouteTab.when ? '' : ' on'}" data-act="pwhen" data-arg="now">現在</button><button class="chip${RouteTab.when ? ' on' : ''}" data-act="pwhen" data-arg="pick">${RouteTab.when ? esc(whenText(RouteTab.when)) : '指定時間'}</button></div>
         <div style="height:14px"></div><button class="btn main big${ready ? '' : ' dim'}" data-act="doPlan">${RouteTab.busy ? '規劃中…' : '規劃路線'}</button>
         <div class="hint">選好起點和終點後按「規劃路線」。用的是交通部 TDX 的路線規劃。</div><div id="plist"></div>`;
@@ -404,7 +405,7 @@ const RouteTab = {
     RouteTab.busy = true;
     RouteTab.result = null;
     RouteTab.render();
-    const r = await Plan.maas(RouteTab.from, RouteTab.to, RouteTab.pref, { modes: RouteTab.modes, depart: RouteTab.when });
+    const r = await Plan.maas(RouteTab.from, RouteTab.to, RouteTab.pref, { modes: RouteTab.modes, depart: RouteTab.when, rain: RouteTab.rain });
     RouteTab.result = { maas: r, direct: Plan.direct(RouteTab.from, RouteTab.to) };
     RouteTab.busy = false;
     RouteTab.pick = null;
@@ -422,7 +423,7 @@ const RouteTab = {
       maas.list.forEach((p, i) => {
         const legs = p.legs.map(l => legChip(l)).join(`<span class="legsep">${ic('next')}</span>`);
         const ride = p.legs.filter(l => l.kind !== 'walk' && l.kind !== 'wait');
-        h += `<button class="plan pcard${RouteTab.pick === i ? ' on' : ''}" data-act="planDetail" data-arg="${i}"><div class="ph"><b>${p.min} 分</b><span class="mute">${t(p.start)}–${t(p.end)}</span>${p.price ? `<span class="mute">· ${p.price} 元</span>` : ''}<span class="mute">· ${ride.length > 1 ? `轉 ${ride.length - 1} 次` : '不用轉車'}</span></div><div class="legs">${legs}</div>
+        h += `<button class="plan pcard${RouteTab.pick === i ? ' on' : ''}" data-act="planDetail" data-arg="${i}"><div class="ph"><b>${p.min} 分</b><span class="mute">${t(p.start)}–${t(p.end)}</span>${p.price ? `<span class="mute">· ${p.price} 元</span>` : ''}<span class="mute">· ${ride.length > 1 ? `轉 ${ride.length - 1} 次` : '不用轉車'}</span>${RouteTab.rain ? `<span class="mute">· 走路 ${OdFav.walkMin(p)} 分</span>` : ''}</div><div class="legs">${legs}</div>
           <div class="steps">${ride.map(l => `<div>${esc(t(l.dep))} ${esc(l.from)} 搭 <b>${esc(l.label)}</b>${l.head ? '（往' + esc(l.head) + '）' : ''} → ${esc(l.to)}</div>`).join('')}</div><div class="more">看每一段怎麼走 ${ic('next')}</div></button>`;
       });
     } else {
@@ -589,7 +590,8 @@ function openPlan(i) {
   UI.acts.walkMap = a => drawWalkMap(pg, p.legs[+a], +a);
   UI.acts.planRaw = () => {
     const txt = JSON.stringify((p.src || []).map(x => ({ type: x.type, transport: x.transport, from: ((x.departure || {}).place || {}).name, to: ((x.arrival || {}).place || {}).name, dep: (x.departure || {}).time, arr: (x.arrival || {}).time })), null, 1);
-    UI.sheet(`<div class="sheethead"><h2>原始資料</h2><button class="roundbtn" data-act="close" aria-label="關閉">${ic('x')}</button></div><div class="small mute" style="margin-bottom:8px">這條路線交通部回傳的每一段。哪裡顯示不對，可以截圖給我。</div><textarea readonly style="width:100%;height:50vh;font:12px/1.4 monospace">${esc(txt)}</textarea>`);
+    UI.sheet(`<div class="sheethead"><h2>原始資料</h2><button class="roundbtn" data-act="close" aria-label="關閉">${ic('x')}</button></div><div class="small mute" style="margin-bottom:8px">這條路線交通部回傳的每一段。哪裡顯示不對，按下面的按鈕就能整段複製給我。</div><button class="btn main wide" data-act="planReport" style="margin-bottom:10px">${ic('upload')}一鍵複製回報</button><textarea readonly style="width:100%;height:46vh;font:12px/1.4 monospace">${esc(txt)}</textarea>`);
+    UI.acts.planReport = () => Report.copy('路線規劃：' + (RouteTab.from ? RouteTab.from.name : '') + ' → ' + (RouteTab.to ? RouteTab.to.name : '') + '，第 ' + (i + 1) + ' 個結果\n' + txt);
   };
 }
 /** 步行那段的地圖：起點、終點，有路線座標就畫路線；另外可以開 Google 地圖走路導航 */

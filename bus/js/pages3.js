@@ -159,6 +159,8 @@ function openSettings() {
         <div class="sect"><h3>提醒</h3></div><div class="box"><button class="row" data-act="reminders">${ic('bell')}<div class="txt"><b>該出門、台鐵誤點提醒</b><small>${Rem.list().length} 個 · 通知${Native.notifyOk() ? '已打開' : '還沒打開'} · 電池${Native.batteryOk() ? '不限制' : '有限制'}</small></div>${ic('next')}</button>
         <div class="kv"><span>台鐵晚幾分以上通知</span><span><input id="cTh" type="number" min="1" max="60" value="${cfg.threshold}" style="width:80px"></span></div></div>
         <div class="sect"><h3>外觀</h3></div><div class="seg">${[['auto', '跟著手機'], ['light', '白天'], ['dark', '晚上']].map(([k, n]) => `<button class="${cfg.theme === k ? 'on' : ''}" data-act="theme" data-arg="${k}">${n}</button>`).join('')}</div>
+        <div class="sect"><h3>字體大小</h3><small>四個 App 各自記住</small></div><div data-textsize></div>
+        <div class="sect"><h3>回報問題</h3></div><div class="box"><button class="row" data-act="report">${ic('upload')}<div class="txt"><b>一鍵複製原始資料</b><small>版本、這一頁、最近幾次交通部給的原始資料，複製後直接貼給我</small></div>${ic('next')}</button></div>
         <div class="sect"><h3>備份</h3><small>常用站牌、地點、提醒、設定（不含金鑰）</small></div><div class="box"><div class="kv"><button class="btn sm ghost" data-act="bkOut">${ic('upload')}匯出</button><span><button class="btn sm ghost" data-act="bkIn">${ic('download')}匯入</button></span></div></div>
         <div class="sect"><h3>其他</h3></div><div class="box">
         <div class="kv"><span>問 AI 用的模型</span><span><select id="cModel" style="width:210px">${AI_MODELS.map(m => `<option value="${m}"${m === (AI_MODELS.includes(cfg.model) ? cfg.model : AI_MODELS[0]) ? ' selected' : ''}>${esc(AI_MODEL_NAMES[m] || m)}</option>`).join('')}</select></span></div>
@@ -226,7 +228,7 @@ UI.on('demoOff', async () => { LS.set('demo', false); location.reload(); });
 
 /* 備份：常用站牌、地點、提醒、設定（不含金鑰） */
 UI.on('bkOut', async () => {
-  const data = { app: 'busnext', v: 1, at: new Date().toISOString(), saved: Home.saved(), places: LS.get('places', {}), cfg: Cfg.get(), reminders: Rem.list().filter(r => !r.once), recentRoutes: LS.get('recentRoutes', []), od_tra: LS.get('od_tra', null), od_thsr: LS.get('od_thsr', null) };
+  const data = { app: 'busnext', v: 1, at: new Date().toISOString(), saved: Home.saved(), places: LS.get('places', {}), cfg: Cfg.get(), reminders: Rem.list().filter(r => !r.once), recentRoutes: LS.get('recentRoutes', []), od_tra: LS.get('od_tra', null), od_thsr: LS.get('od_thsr', null), odFav: LS.get('odFav', []), rainMode: LS.get('rainMode', false) };
   const ok = await Native.exportBackup(JSON.stringify(data, null, 1));
   toast(ok ? '備份存好了' : '沒有存');
 });
@@ -240,6 +242,7 @@ UI.on('bkIn', async () => {
   if (r.status !== 200) return;
   const okItem = s => s && (s.t === 'bus' ? typeof s.stop === 'string' && typeof s.route === 'string' : (s.t === 'tra' || s.t === 'thsr') && s.o && s.d);
   LS.set('saved', d.saved.filter(okItem).slice(0, 100));
+  if (Array.isArray(d.odFav)) LS.set('odFav', d.odFav.filter(x => x && x.from && x.to && typeof x.from.name === 'string' && typeof x.to.name === 'string').slice(0, 10));
   if (d.places && typeof d.places === 'object') LS.set('places', { home: d.places.home || null, school: d.places.school || null });
   if (d.cfg && typeof d.cfg === 'object') Cfg.set({ cities: (d.cfg.cities || []).filter(c => CITIES.some(x => x[0] === c)), theme: ['auto', 'light', 'dark'].includes(d.cfg.theme) ? d.cfg.theme : 'auto', walk: clamp(+d.cfg.walk || 5, 0, 60), threshold: clamp(+d.cfg.threshold || 5, 1, 60) });
   if (Array.isArray(d.reminders)) Rem.save(d.reminders.filter(x => x && x.id && (x.kind === 'bus' || x.kind === 'tra')).slice(0, 50));

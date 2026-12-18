@@ -1,0 +1,156 @@
+/* 新外觀（四個 App 統一）：簡潔的蘋果風格——系統字、大標題、白色圓角卡片、灰色底、細分隔線、留白多；淺色／深色都跟著手機。
+   放在 app.css 後面，只蓋顏色、描邊和字級，不動版面。主色是 --teal（名稱沿用舊的，顏色改成藍）。 */
+:root {
+  --bg: #F2F2F7; --bg2: #E9E9EE; --card: #FFFFFF; --ink: #1C1C1E; --ink2: #3C3C43; --mute: #8E8E93;
+  --line: #E5E5EA; --soft: #E5E5EA; --teal: #007AFF; --teal-ink: #0064D1; --teal-soft: #E6F0FF; --teal-line: #B3D4FF;
+  --warn: #C93400; --meal: #FFF8E8; --meal-line: #F5E3B5; --doodle: transparent;
+  --shadow: 0 1px 2px rgba(0,0,0,.04); --r: 16px;
+  --fl-bg: #F3F8FF; --fl-line: #D6E6FB;
+  --dl-bg: #F2F2F7; --dl-card: #FFFFFF; --dl-ink: #1C1C1E; --dl-mute: #8E8E93; --dl-sep: #E5E5EA; --dl-fill: rgba(118,118,128,.12);
+  --dl-seg-on: #FFFFFF; --dl-accent: #007AFF; --dl-accent-soft: #E6F0FF; --dl-red: #FF3B30; --dl-green: #34C759; --dl-r: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000; --bg2: #1C1C1E; --card: #1C1C1E; --ink: #F5F5F7; --ink2: #D1D1D6; --mute: #8E8E93;
+    --line: #38383A; --soft: #38383A; --teal: #0A84FF; --teal-ink: #5AA9FF; --teal-soft: #0B2A4A; --teal-line: #1E4D80;
+    --warn: #FF9F0A; --meal: #2A2416; --meal-line: #4A3E1E; --doodle: transparent; --shadow: none;
+    --fl-bg: #14202E; --fl-line: #27405F;
+    --dl-bg: #000000; --dl-card: #1C1C1E; --dl-ink: #F5F5F7; --dl-mute: #8E8E93; --dl-sep: #38383A; --dl-fill: rgba(118,118,128,.24);
+    --dl-seg-on: #636366; --dl-accent: #0A84FF; --dl-accent-soft: #0B2A4A; --dl-red: #FF453A; --dl-green: #30D158;
+  }
+}
+body { font-family: -apple-system, system-ui, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+
+/* 粗描邊改細線、實心位移陰影拿掉（從 app.css 自動整理） */
+.logo { border-width: 1px; box-shadow: none; }
+.logo::before { border-width: 1px; }
+.logo::after { border-width: 1px; }
+.roundx { border-width: 1px; }
+.btn.main { border-width: 1px; box-shadow: none; }
+.btn.ghost { border-width: 1px; }
+.btn.line { border-width: 1px; }
+.hero { border-width: 1px; box-shadow: none; }
+.tripcard { border-width: 1px; }
+.tripcard .em { border-width: 1px; }
+.empty { border-width: 1px; }
+.notice { border-width: 1px; }
+.qdone { border-width: 1px; }
+.qcard { border-width: 1px; }
+.qnum { border-width: 1px; }
+.hot { border-width: 1px; }
+.res { border-width: 1px; }
+.seg button.on { border-width: 1px; }
+.stepper button { border-width: 1px; }
+.inp { border-width: 1px; }
+.mode { border-width: 1px; }
+.mode.on { box-shadow: none; }
+.chip { border-width: 1px; }
+.mapoff .mo-ico { border-width: 1px; }
+.mapchip { border-width: 1px; }
+.panel { border-top-width: 1px; }
+.tabs { border-bottom-width: 1px; }
+.dchip i { border-width: 1px; }
+.tool { border-width: 1px; }
+.leg::before { border-left-width: 1px; }
+.stop { border-width: 1px; }
+.stop .num { border-width: 1px; }
+.nav { border-width: 1px; }
+.box { border-width: 1px; }
+.dayov .dn { border-width: 1px; }
+.cost .tot { border-top-width: 1px; }
+.pack .cb { border-width: 1px; }
+.lday .pill { border-width: 1px; }
+.lrow .n { border-width: 1px; }
+.menu { border-width: 1px; }
+.setcard { border-width: 1px; }
+@media (min-width: 720px) {
+  .trip .panel { border-left-width: 1px; }
+}
+.btn.danger { border-width: 1px; box-shadow: none; }
+.who { border-width: 1px; }
+.hopt { border-width: 1px; }
+.shimg { border-width: 1px; }
+.leg .lbtn { border-width: 1px; }
+.rt { border-width: 1px; }
+.okbox.bk { border-width: 1px; }
+.ktile { border-width: 1px; box-shadow: none; }
+.telb { border-width: 1px; }
+.ph { border-width: 1px; }
+.exday { border-bottom-width: 1px; }
+.tix { border-width: 1px; }
+.okbox.fladd { border-width: 1px; }
+
+/* 手動調整 */
+.doodles, .hero .art { display: none; }
+.top { padding: 18px 18px 10px; }
+.top h1 { font-size: 32px; font-weight: 700; letter-spacing: 0; line-height: 1.15; }
+.top h1.center { font-size: 17px; font-weight: 600; }
+.top .sub { font-size: 14px; }
+.logo { display: none; }
+.hero, .tripcard, .box, .setcard, .ktile, .stop, .qcard, .res, .empty, .notice, .qdone, .hot { border-color: transparent; box-shadow: var(--shadow); }
+.box.dash { border-color: var(--line); }
+.stop.meal { border-color: transparent; }
+.stop.flst { border-color: transparent; }
+.hero { background: var(--card); border-radius: 20px; }
+.hero h2 { font-size: 24px; font-weight: 700; }
+.hero p { max-width: none; color: var(--mute); }
+.tripcard .em { border-color: transparent; }
+.ktile:active { transform: scale(.98); }
+.btn.main { background: var(--teal); border-color: transparent; color: #fff; border-radius: 12px; font-weight: 600; }
+.btn.main:disabled { background: var(--bg2); color: var(--mute); }
+.btn.line, .btn.ghost { border-color: transparent; background: rgba(118,118,128,.12); color: var(--teal); font-weight: 600; }
+.btn.danger { border-color: transparent; box-shadow: none; background: #FF3B30; }
+.roundx { border-color: transparent; background: rgba(118,118,128,.14); }
+.seg { background: rgba(118,118,128,.12); border-radius: 10px; padding: 2px; gap: 0; }
+.seg button { height: 34px; border-radius: 8px; font-weight: 600; font-size: 14px; }
+.seg button.on { background: var(--dl-seg-on); border-color: transparent; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.inp { border-color: transparent; background: rgba(118,118,128,.12); border-radius: 10px; }
+.inp:focus { border-color: var(--teal); }
+.chip { border-color: transparent; background: rgba(118,118,128,.12); }
+.chip.on { border-color: transparent; background: var(--teal); color: #fff; }
+.chip.on::before { content: none; }
+.setcard h3 { font-size: 17px; font-weight: 700; }
+.setcard p { color: var(--mute); }
+.tabs button.on::after { background: var(--teal); }
+.stop .num { border-color: transparent; background: var(--teal); color: #fff; }
+
+/* 多人分帳（split.js） */
+.exsplit { margin-top: 6px; }
+.lbl2 { font-size: 13px; color: var(--mute); margin: 12px 2px 6px; font-weight: 600; }
+.lbl2 small { font-weight: 400; }
+.dl-chip .nm { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+
+/* ===== 四個 App 共用（look-core）：字體大小切換、新功能用的小元件 ===== */
+.ts-seg { display: flex; background: var(--dl-fill); border-radius: 10px; padding: 2px; gap: 2px; margin: 6px 0 4px; }
+.ts-seg button { flex: 1; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--dl-ink); font-weight: 600; cursor: pointer; }
+.ts-seg button.ts-s { font-size: 13px; } .ts-seg button.ts-m { font-size: 15px; } .ts-seg button.ts-l { font-size: 18px; }
+.ts-seg button.on { background: var(--dl-seg-on); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+.dl-group { background: var(--dl-card); border-radius: var(--dl-r); padding: 4px 16px; margin: 0 0 18px; }
+.dl-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 0; border-bottom: 1px solid var(--dl-sep); width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; font: inherit; }
+.dl-row:last-child { border-bottom: 0; }
+.dl-row .dl-grow { flex: 1; min-width: 0; }
+.dl-row small, .dl-sub { color: var(--dl-mute); font-size: 13px; display: block; }
+.dl-h { font-size: 13px; font-weight: 600; color: var(--dl-mute); margin: 18px 4px 8px; letter-spacing: .02em; }
+.dl-big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.dl-bar { height: 8px; border-radius: 4px; background: var(--dl-fill); overflow: hidden; }
+.dl-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--dl-accent); }
+.dl-bar.over > i { background: var(--dl-red); }
+.dl-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--dl-fill); color: var(--dl-ink); white-space: nowrap; }
+.dl-pill.acc { background: var(--dl-accent-soft); color: var(--dl-accent); }
+.dl-pill.red { background: color-mix(in srgb, var(--dl-red) 15%, transparent); color: var(--dl-red); }
+.dl-pill.green { background: color-mix(in srgb, var(--dl-green) 16%, transparent); color: var(--dl-green); }
+.dl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--dl-accent); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; }
+.dl-btn.sec { background: var(--dl-fill); color: var(--dl-accent); }
+.dl-btn.wide { width: 100%; }
+.dl-btn.sm { height: 34px; font-size: 13px; padding: 0 12px; border-radius: 10px; }
+.dl-input { width: 100%; border: 0; border-radius: 10px; background: var(--dl-fill); color: var(--dl-ink); padding: 10px 12px; font: inherit; outline: none; }
+.dl-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+.dl-chips::-webkit-scrollbar { display: none; }
+.dl-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--dl-card); color: var(--dl-ink); font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.dl-chip.on { background: var(--dl-accent-soft); color: var(--dl-accent); }
+.dl-chip .x { opacity: .5; margin-left: 2px; }
+.dl-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dl-tile { background: var(--dl-card); border-radius: var(--dl-r); padding: 12px 14px; }
+.dl-tile b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.dl-tile small { color: var(--dl-mute); font-size: 12px; }
+.dl-note { font-size: 13px; color: var(--dl-mute); line-height: 1.5; margin: 8px 4px; }

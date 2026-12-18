@@ -1,0 +1,128 @@
+/* 新外觀（四個 App 統一）：簡潔的蘋果風格——系統字、大標題、灰底白色圓角卡片、細線、藍色主色；淺色／深色都好看。
+   放在 app.css 後面，只蓋顏色、描邊和字級，版面沒動。設定裡的「外觀」（跟系統／淺色／深色）照舊。 */
+:root {
+  --bg: #F2F2F7; --card: #FFFFFF; --card2: #EEEEF3; --text: #1C1C1E; --sub: #8E8E93; --line: #E5E5EA;
+  --acc: #007AFF; --acc-t: #FFFFFF; --acc-soft: #E6F0FF; --bad: #FF3B30; --good: #248A3D; --warn-bg: #FFF4E5; --ai: #AF52DE; --r: 16px;
+  --dl-bg: #F2F2F7; --dl-card: #FFFFFF; --dl-ink: #1C1C1E; --dl-mute: #8E8E93; --dl-sep: #E5E5EA; --dl-fill: rgba(118,118,128,.12);
+  --dl-seg-on: #FFFFFF; --dl-accent: #007AFF; --dl-accent-soft: #E6F0FF; --dl-red: #FF3B30; --dl-green: #34C759; --dl-r: 16px;
+  --seg-on: #FFFFFF; --np: #FF9500; --nc: #007AFF; --nf: #AF52DE;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    --bg: #000000; --card: #1C1C1E; --card2: #2C2C2E; --text: #F5F5F7; --sub: #8E8E93; --line: #38383A;
+    --acc: #0A84FF; --acc-t: #FFFFFF; --acc-soft: #0B2A4A; --bad: #FF453A; --good: #30D158; --warn-bg: #2B2210; --ai: #BF5AF2;
+    --dl-bg: #000000; --dl-card: #1C1C1E; --dl-ink: #F5F5F7; --dl-mute: #8E8E93; --dl-sep: #38383A; --dl-fill: rgba(118,118,128,.24);
+    --dl-seg-on: #636366; --dl-accent: #0A84FF; --dl-accent-soft: #0B2A4A; --dl-red: #FF453A; --dl-green: #30D158;
+    --seg-on: #636366; --np: #FF9F0A; --nc: #0A84FF; --nf: #BF5AF2;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #000000; --card: #1C1C1E; --card2: #2C2C2E; --text: #F5F5F7; --sub: #8E8E93; --line: #38383A;
+  --acc: #0A84FF; --acc-t: #FFFFFF; --acc-soft: #0B2A4A; --bad: #FF453A; --good: #30D158; --warn-bg: #2B2210; --ai: #BF5AF2;
+  --dl-bg: #000000; --dl-card: #1C1C1E; --dl-ink: #F5F5F7; --dl-mute: #8E8E93; --dl-sep: #38383A; --dl-fill: rgba(118,118,128,.24);
+  --dl-seg-on: #636366; --dl-accent: #0A84FF; --dl-accent-soft: #0B2A4A; --dl-red: #FF453A; --dl-green: #30D158;
+  --seg-on: #636366; --np: #FF9F0A; --nc: #0A84FF; --nf: #BF5AF2;
+}
+html, body { font-family: -apple-system, system-ui, "PingFang TC", "Noto Sans TC", sans-serif; }
+
+/* 粗描邊改細線（從 app.css 自動整理） */
+.opt { border-width: 1px; }
+.opt .ck { border-width: 1px; }
+.tile { border-width: 1px; }
+.cb { border-width: 1px; }
+.chip { border-width: 1px; }
+
+/* 手動調整 */
+.card { border-color: transparent; }
+.top { padding: 12px 16px 8px; }
+.top > .icon.ghost:first-child { display: none; }
+.top > .icon.ghost:first-child + h1 { text-align: left; font-size: 1.9rem; font-weight: 700; letter-spacing: 0; }
+.icon { border-color: transparent; background: rgba(118,118,128,.12); }
+.btn { border-radius: 14px; font-weight: 600; }
+.btn.sec { border-color: transparent; background: rgba(118,118,128,.12); color: var(--acc); }
+.opt, .tile { border-color: transparent; }
+.opt.on, .tile.on { border-color: var(--acc); }
+.chip { border-color: transparent; background: rgba(118,118,128,.12); }
+.chip.on { border-color: transparent; background: var(--acc); color: #fff; }
+.seg { background: rgba(118,118,128,.12); border-radius: 10px; padding: 2px; }
+.seg button { border-radius: 8px; padding: 7px; font-size: .9rem; font-weight: 600; }
+.seg button.on { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+input[type=password], input[type=text], input[type=number], .edit input[type=number] { border-color: transparent; background: rgba(118,118,128,.12); }
+.ptile { border-color: transparent; }
+.ing li { border-bottom-style: solid; }
+.warn { border-radius: 12px; }
+
+/* 1.4 新功能：實際花費、營養總覽、便當模式（week.js） */
+.wkrow { margin-top: 0; }
+.wkrow .sumc { margin-top: 4px; }
+.bentorow { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+.bentorow .grow, .nday .grow { flex: 1; min-width: 0; }
+.bentorow b { display: block; }
+.switch { width: 51px; height: 31px; border-radius: 999px; background: rgba(120,120,128,.32); position: relative; flex: none; transition: background .2s; }
+.switch i { position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s; }
+.switch.on { background: #34C759; }
+.switch.on i { transform: translateX(20px); }
+.cmp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 4px; }
+.cmp.four { grid-template-columns: repeat(4, 1fr); }
+.cmp > div { background: var(--card2); border-radius: 12px; padding: 8px 10px; }
+.cmp b { display: block; font-size: 1.05rem; }
+.bad { color: var(--bad); } .good { color: var(--good); }
+b.huge.bad { color: var(--bad); }
+.frow { display: flex; gap: 8px; }
+.frow input { flex: 1; min-width: 0; margin: 4px 0 10px; }
+.wklist { list-style: none; margin: 0; padding: 0; }
+.wklist li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.wklist li:last-child { border-bottom: 0; }
+.wklist li span { flex: 1; min-width: 0; }
+.wklist li small { display: block; margin: 0; }
+.wklist .x { width: 30px; height: 30px; border-radius: 50%; background: rgba(118,118,128,.12); color: var(--sub); font-size: .8rem; }
+.wkpast { display: grid; grid-template-columns: 5.5em 1fr auto auto; align-items: center; gap: 8px; padding: 6px 0; font-size: .9rem; }
+.wkpast .bar { margin: 0; }
+.wkpast small { margin: 0; }
+.macro { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--card2); margin-top: 10px; }
+.macro i { display: block; height: 100%; }
+.macro .p, .macrokey .k.p { background: var(--np); } .macro .c, .macrokey .k.c { background: var(--nc); } .macro .f, .macrokey .k.f { background: var(--nf); }
+.macrokey .k { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
+.nday { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.nday:last-child { border-bottom: 0; }
+.nday .dn { width: 30px; height: 30px; border-radius: 50%; background: var(--acc-soft); color: var(--acc); display: grid; place-items: center; font-size: .9rem; flex: none; }
+.nday .bar { margin: 0 0 4px; }
+.nday small { margin: 0; font-size: .78rem; }
+.nday .kc { text-align: right; white-space: nowrap; }
+.chev { margin-left: auto; color: var(--sub); font-size: 1.3rem; }
+.bentotip h3 { margin-bottom: 4px; }
+
+/* ===== 四個 App 共用（look-core）：字體大小切換、新功能用的小元件 ===== */
+.ts-seg { display: flex; background: var(--dl-fill); border-radius: 10px; padding: 2px; gap: 2px; margin: 6px 0 4px; }
+.ts-seg button { flex: 1; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--dl-ink); font-weight: 600; cursor: pointer; }
+.ts-seg button.ts-s { font-size: 13px; } .ts-seg button.ts-m { font-size: 15px; } .ts-seg button.ts-l { font-size: 18px; }
+.ts-seg button.on { background: var(--dl-seg-on); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+.dl-group { background: var(--dl-card); border-radius: var(--dl-r); padding: 4px 16px; margin: 0 0 18px; }
+.dl-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 0; border-bottom: 1px solid var(--dl-sep); width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; font: inherit; }
+.dl-row:last-child { border-bottom: 0; }
+.dl-row .dl-grow { flex: 1; min-width: 0; }
+.dl-row small, .dl-sub { color: var(--dl-mute); font-size: 13px; display: block; }
+.dl-h { font-size: 13px; font-weight: 600; color: var(--dl-mute); margin: 18px 4px 8px; letter-spacing: .02em; }
+.dl-big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.dl-bar { height: 8px; border-radius: 4px; background: var(--dl-fill); overflow: hidden; }
+.dl-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--dl-accent); }
+.dl-bar.over > i { background: var(--dl-red); }
+.dl-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--dl-fill); color: var(--dl-ink); white-space: nowrap; }
+.dl-pill.acc { background: var(--dl-accent-soft); color: var(--dl-accent); }
+.dl-pill.red { background: color-mix(in srgb, var(--dl-red) 15%, transparent); color: var(--dl-red); }
+.dl-pill.green { background: color-mix(in srgb, var(--dl-green) 16%, transparent); color: var(--dl-green); }
+.dl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--dl-accent); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; }
+.dl-btn.sec { background: var(--dl-fill); color: var(--dl-accent); }
+.dl-btn.wide { width: 100%; }
+.dl-btn.sm { height: 34px; font-size: 13px; padding: 0 12px; border-radius: 10px; }
+.dl-input { width: 100%; border: 0; border-radius: 10px; background: var(--dl-fill); color: var(--dl-ink); padding: 10px 12px; font: inherit; outline: none; }
+.dl-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+.dl-chips::-webkit-scrollbar { display: none; }
+.dl-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--dl-card); color: var(--dl-ink); font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.dl-chip.on { background: var(--dl-accent-soft); color: var(--dl-accent); }
+.dl-chip .x { opacity: .5; margin-left: 2px; }
+.dl-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dl-tile { background: var(--dl-card); border-radius: var(--dl-r); padding: 12px 14px; }
+.dl-tile b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.dl-tile small { color: var(--dl-mute); font-size: 12px; }
+.dl-note { font-size: 13px; color: var(--dl-mute); line-height: 1.5; margin: 8px 4px; }

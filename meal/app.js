@@ -4,7 +4,7 @@
 // 問幾個問題（什麼時候吃、幾個人、預算、過敏、電器）→ 從內建食譜排出一週菜單 → 每道有份數、食材、步驟、購物清單。
 // AI（選用）：用使用者自己的 Gemini 免費金鑰，只存在手機上；在 App 裡走原生連線（避開 CORS），429 會倒數。
 
-const VERSION = "1.3";
+const VERSION = "1.4";
 const STORE = "mt_v1", KEY_STORE = "mt_key";
 const DAYS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
 const DAY_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -88,6 +88,10 @@ function pool(prefs, meal) {
     const b = list.filter(r => r.meals.includes("B"));
     if (b.length >= 3) list = b.concat(list.filter(r => r.source === "mine" && !b.includes(r)));
   }
+  if (meal === "D" && typeof wkBentoPrefer === "function" && wkBentoPrefer(prefs)) {   // 便當模式：晚餐優先挑適合帶便當的
+    const b = list.filter(r => r.meals.includes("B"));
+    if (b.length >= 3) list = b.concat(list.filter(r => r.source === "mine" && !b.includes(r)));
+  }
   return list;
 }
 
@@ -118,7 +122,9 @@ const suggestBudget = prefs => r50(weightedServings(prefs) * 75);
 const budgetRange = prefs => ({min: r50(weightedServings(prefs) * 35), max: r50(weightedServings(prefs) * 220)});
 
 // ---------- 排菜單 ----------
-function slotCost(s) { const r = recipe(s.rid); return r ? r.cost * s.servings : 0; }
+// 實際要煮的份數（便當模式會多煮，見 week.js）
+const cookServ = s => s.servings + (typeof wkBentoExtra === "function" ? wkBentoExtra(s) : 0);
+function slotCost(s) { const r = recipe(s.rid); return r ? r.cost * cookServ(s) : 0; }
 function planCost(plan) { return plan ? plan.slots.reduce((a, s) => a + slotCost(s), 0) : 0; }
 
 function buildPlan(prefs, old) {
@@ -217,8 +223,8 @@ function shoppingList() {
     for (const i of r.ingredients) {
       const k = i.n + "|" + i.u;
       const e = m.get(k) || {n: i.n, u: i.u, q: 0, c: 0, p: i.p, f: !i.p && !!fridgeHit(i.n), from: new Set(), some: false};
-      if (i.q == null) e.some = true; else e.q += i.q * s.servings;
-      e.c += i.c * s.servings; e.from.add(r.name);
+      if (i.q == null) e.some = true; else e.q += i.q * cookServ(s);
+      e.c += i.c * cookServ(s); e.from.add(r.name);
       m.set(k, e);
     }
   }
@@ -257,6 +263,7 @@ function render() {
   else if (view.name === "mine") app.innerHTML = mineListHTML();
   else if (view.name === "edit") app.innerHTML = editHTML();
   else if (view.name === "fridge") app.innerHTML = fridgeHTML();
+  else if (typeof wkRender === "function") wkRender(view, app);
   if (view.name === "quiz" && view.step === 2) bindSlider();
 }
 
@@ -363,6 +370,7 @@ function planHTML() {
         <span class="sub">預算 ${money(p.budget)}</span><div class="bar ${over ? "bad" : ""}"><i style="width:${pct}%"></i></div></div>
       <button class="card sumc press" data-act="shop"><span class="sub">購物清單</span><b class="mid">${sc.done} / ${sc.total}</b><span class="sub">已買的項目 ›</span></button>
     </div>
+    ${typeof wkCards === "function" ? wkCards() : ""}
     ${over ? `<p class="warn">⚠️ 用你選的電器和忌口，最省也要 ${money(cost)}，超過預算 ${money(cost - p.budget)}。可以調高預算或多選電器。</p>` : ""}
     ${!over && new Set(pl.slots.map(s => s.rid)).size < pl.slots.length / 2 ? `<p class="warn">預算比較緊，所以有幾道菜會重複。按「重新回答問題」調高預算，菜色會多一點。</p>` : ""}
     ${pl.noBreakfast ? `<p class="warn">用你選的電器和忌口找不到能做的早餐，所以這週先不排早餐。多選一樣電器就有了。</p>` : ""}
@@ -378,7 +386,7 @@ function mealCard(s, i) {
   return `<div class="meal card press ${s.done ? "done" : ""}" data-act="open" data-i="${i}">
     <div class="thumb" style="--c:${esc(r.color || "#999")}">${esc(r.emoji || "🍽️")}</div>
     <div class="mi"><b>${esc(r.name)}</b><div class="tags">${tagHTML(r, s)}</div>
-      <small class="sub">👤 ${s.servings}・${money(slotCost(s))}・${r.min >= 120 ? Math.round(r.min / 60) + " 小時" : r.min + " 分鐘"}${s.done ? "・✅ 做過了" : ""}${(u => u.length ? "・🧊 用到 " + esc(u.join("、")) : "")(fridgeUses(r))}</small></div>
+      <small class="sub">👤 ${s.servings}・${money(slotCost(s))}・${r.min >= 120 ? Math.round(r.min / 60) + " 小時" : r.min + " 分鐘"}${s.done ? "・✅ 做過了" : ""}${typeof wkBentoNote === "function" ? wkBentoNote(s) : ""}${(u => u.length ? "・🧊 用到 " + esc(u.join("、")) : "")(fridgeUses(r))}</small></div>
     <button class="icon lock press ${s.locked ? "on" : ""}" data-act="lock" data-i="${i}" aria-label="鎖住">${s.locked ? "🔒" : "🔓"}</button></div>`;
 }
 
@@ -396,8 +404,9 @@ function recipeHTML(i) {
     <div class="tags center">${tagHTML(r, s)}<span class="tag soft">⏱ ${r.min >= 120 ? Math.round(r.min / 60) + " 小時" : r.min + " 分鐘"}</span></div>
     ${r.nut ? `<div class="nut card">${[["大卡", n[0]], ["蛋白質", n[1] + "g"], ["碳水", n[2] + "g"], ["脂肪", n[3] + "g"]].map(([k, v]) => `<div><b>${esc(v)}</b><small>${k}</small></div>`).join("")}<p class="sub nutnote">每份粗估</p></div>` : ""}
     <div class="row card"><span>份數</span><div class="stepper sm"><button class="round press" data-act="serv" data-v="-1" ${s.servings <= 1 ? "disabled" : ""}>−</button><b>${s.servings} 份</b><button class="round press on" data-act="serv" data-v="1" ${s.servings >= 12 ? "disabled" : ""}>＋</button></div><b>${money(slotCost(s))}</b></div>
+    ${typeof wkBentoTip === "function" ? wkBentoTip(s, r) : ""}
     <div class="cols">
-      <section class="card"><h3>食材</h3><ul class="ing">${r.ingredients.map(x => `<li class="${x.p ? "pantry" : ""}"><span>${esc(x.n)}</span><span>${esc(fmtQty(x.q == null ? null : x.q * s.servings, x.u))}</span></li>`).join("")}</ul>
+      <section class="card"><h3>食材</h3><ul class="ing">${r.ingredients.map(x => `<li class="${x.p ? "pantry" : ""}"><span>${esc(x.n)}</span><span>${esc(fmtQty(x.q == null ? null : x.q * cookServ(s), x.u))}</span></li>`).join("")}</ul>
         <p class="sub">灰字是家裡常備的調味料。用到的電器：${esc(needNames)}${allergenNames ? `。含有：${esc(allergenNames)}` : ""}${r.source === "ai" ? "。這道是 AI 想的，過敏原和份量請自己再確認" : ""}${r.source === "mine" ? "。這是你自己加的食譜" : ""}</p></section>
       <section class="card"><h3>步驟</h3><ol class="steps">${(r.steps || []).map(t => `<li>${esc(t)}</li>`).join("")}</ol></section>
     </div>
@@ -422,6 +431,7 @@ function shopHTML() {
   return topbar("購物清單") + `<main class="pad">
     <p class="sub">已買 ${sc.done} / ${sc.total} 樣・食材粗估 ${money(buy.reduce((a, i) => a + i.c, 0))}</p>
     <button class="btn sec press" data-act="share">📤 分享清單給家人</button>
+    ${typeof wkShopSpend === "function" ? wkShopSpend() : ""}
     <p class="sub" id="share-msg">會用 LINE 等 App 傳一份文字清單，☐ 是還沒買、✅ 是買好了。家人那邊不會跟著更新，買完一輪可以再傳一次。</p>
     <ul class="shop card">${buy.map(item).join("")}</ul>
     ${fr.length ? `<h3>🧊 冰箱已經有（看看夠不夠）</h3><ul class="shop card">${fr.map(item).join("")}</ul>` : ""}
@@ -477,6 +487,7 @@ function settingsHTML() {
   return topbar("設定") + `<main class="pad">
     <section class="card"><h3>外觀</h3><div class="seg">${[["auto", "跟系統"], ["light", "淺色"], ["dark", "深色"]].map(([v, t]) =>
       `<button class="press ${S.theme === v ? "on" : ""}" data-act="theme" data-v="${v}">${t}</button>`).join("")}</div></section>
+    <section class="card"><h3>字體大小</h3><p class="sub">整個 App 的字一起放大或縮小，會記住你的選擇。</p><div data-textsize></div></section>
     <section class="card"><h3>菜單</h3><p class="sub">${whenOf(S.prefs.when).name}・${S.prefs.people} 人・預算 ${money(S.prefs.budget)}</p>
       <div class="acts"><button class="btn sec press" data-act="requiz">重新回答問題</button><button class="btn sec press" data-act="mine">📒 我的食譜</button></div></section>
     <section class="card"><h3>✨ AI 新食譜（選用）</h3>

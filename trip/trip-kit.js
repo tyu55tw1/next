@@ -584,6 +584,7 @@ function goHtml() {
     ${c && c.lang && PHRASES[c.lang] ? `<button class="ktile" data-act="kit-ph"><span class="ke">💬</span><b>${PHRASES[c.lang].name}常用句</b><small>點一下放大給店員看</small></button>` : c && c.lang ? `<button class="ktile" data-act="kit-ph"><span class="ke">💬</span><b>翻譯</b><small>打中文翻成當地話</small></button>` : ""}
     <button class="ktile" data-act="kit-exp"><span class="ke">💰</span><b>記帳</b><small>${ex.n ? `${ex.n} 筆${ex.miss < ex.n ? ` · 約 NT$${money(Math.round(ex.nt))}${ex.miss ? "＋" : ""}` : ""}` : "還沒記"}</small></button>
     ${c && c.cur !== "TWD" ? `<button class="ktile" data-act="kit-fx"><span class="ke">💱</span><b>匯率</b><small>${fxNow(T) ? `1 ${c.cur} ≈ NT$${fxNow(T).r.toFixed(fxNow(T).r < 0.1 ? 4 : 3)}` : "點一下查"}</small></button>` : ""}
+    <button class="ktile" data-act="kit-split"><span class="ke">👥</span><b>多人分帳</b><small>${typeof splitTileText === "function" ? splitTileText(T) : "誰付了、誰該給誰"}</small></button>
     <button class="ktile" data-act="kit-tix"><span class="ke">🎫</span><b>票券</b><small>${k.tix.length ? `${k.tix.length} 張${tx ? ` · 今天能用 ${tx} 張` : ""}` : "周遊券、門票、車票"}</small></button>
     <button class="ktile" data-act="kit-note"><span class="ke">📝</span><b>筆記</b><small>${k.note ? esc(k.note.split("\n")[0].slice(0, 14)) : "快速記一下"}</small></button>
   </div>`;
@@ -667,6 +668,7 @@ function expSheet(edit) {
     <input class="inp big" id="ex-a" inputmode="decimal" maxlength="12" placeholder="金額" value="${E.a || ""}"></div>
     <div class="chips sm" id="ex-cat">${EXP_CAT.map(x => `<button class="chip ${E.cat === x ? "on" : ""}" data-v="${x}">${x}</button>`).join("")}</div>
     <div class="chips sm" id="ex-pay" style="margin-top:8px">${EXP_PAY.map(x => `<button class="chip ${E.pay === x ? "on" : ""}" data-v="${x}">${x}</button>`).join("")}</div>
+    ${typeof splitFields === "function" ? splitFields(T, E) : ""}
     <div class="exrow"><input class="inp" id="ex-n" maxlength="30" placeholder="備註，例如 一蘭拉麵" value="${esc(E.n || "")}"><input class="inp" id="ex-d" type="date" value="${esc(E.d)}"></div>
     ${local && local.tax ? `<label class="tchk"><input type="checkbox" id="ex-tax" ${E.tax ? "checked" : ""}> 免稅價</label>` : ""}
     <button class="btn main wide" id="ex-save" style="margin-top:10px">${edit ? "改好了" : "記一筆"}</button></div>`;
@@ -678,7 +680,7 @@ function expSheet(edit) {
     days.forEach(dd => {
       const list = byDay[dd]; let s = 0; list.forEach(e => { const v = toNT(T, e); if (v != null) s += v; });
       h += `<div class="exday"><span>${esc(dateLabel(dd))}</span><b>≈ NT$${money(Math.round(s))}</b></div>`;
-      list.forEach(e => { h += `<div class="exi"><span class="c">${esc(e.cat)}</span><span class="grow">${esc(e.n || e.pay)}${e.tax ? " · 免稅" : ""}${e.n ? `<small>${esc(e.pay)}</small>` : ""}</span><b>${e.cur === "TWD" ? "NT$" + money(e.a) : fmtAmt(local, e.a)}</b><button class="x" data-del="${e.id}" aria-label="刪除">✕</button></div>`; });
+      list.forEach(e => { h += `<div class="exi"><span class="c">${esc(e.cat)}</span><span class="grow">${esc(e.n || e.pay)}${e.tax ? " · 免稅" : ""}${e.n || e.by ? `<small>${esc(e.pay)}${typeof splitLine === "function" ? splitLine(T, e) : ""}</small>` : ""}</span><b>${e.cur === "TWD" ? "NT$" + money(e.a) : fmtAmt(local, e.a)}</b><button class="x" data-del="${e.id}" aria-label="刪除">✕</button></div>`; });
     });
     const C = tripCost(T);
     h += `<p class="hint">行程預算估計約 NT$${money(C.tot.total)}${C.tot.flight ? "（含機票）" : "（不含機票）"}，目前花了 ${Math.round(tot.nt / Math.max(1, C.tot.total) * 100)}%。</p>`;
@@ -693,11 +695,13 @@ function expSheet(edit) {
       if (!(a > 0)) { toast("先輸入金額"); return; }
       const o = {id: edit ? edit.id : uid(), a, cur, cat: box.querySelector("#ex-cat .chip.on")?.dataset.v || "其他", pay: box.querySelector("#ex-pay .chip.on")?.dataset.v || "現金",
         d: box.querySelector("#ex-d").value || today(), n: box.querySelector("#ex-n").value.trim().slice(0, 30), tax: !!(box.querySelector("#ex-tax") && box.querySelector("#ex-tax").checked)};
+      if (typeof splitRead === "function" && !splitRead(box, o)) return;
       S.expCur = cur; S.expPay = o.pay;
       const j = k.exp.findIndex(x => x.id === o.id); if (j >= 0) k.exp[j] = o; else k.exp.push(o);
       persist(T, true); toast(`記好了：${o.cat} ${cur === "TWD" ? "NT$" + money(a) : fmtAmt(local, a)}`); expSheet(); if (S.tab === "go") renderTrip();
     });
     box.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => { k.exp = k.exp.filter(x => x.id !== b.dataset.del); persist(T, true); expSheet(); if (S.tab === "go") renderTrip(); }));
+    if (typeof splitMount === "function") splitMount(box);
     if (local) fxRefresh(false).then(() => {});
   });
 }
@@ -787,6 +791,7 @@ function kitAct(a, b, e) {
     case "kit-fx": fxSheet(); break;
     case "kit-tix": tixSheet(); break;
     case "kit-note": noteSheet(); break;
+    case "kit-split": splitSheet(); break;
   }
 }
 function keepScroll() { const sc = $("#trip-scroll"), y = sc ? sc.scrollTop : 0; renderTrip(); if (sc) sc.scrollTop = y; }

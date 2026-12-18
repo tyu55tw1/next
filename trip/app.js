@@ -4,7 +4,7 @@
 // 地圖：Leaflet（放在 APK 裡）＋ CARTO／OpenStreetMap 圖磚；地名查座標用 Nominatim（一秒最多 1 次、有快取）。
 // 導航、訂房搜尋一律開 Google 地圖／訂房網站的網址，不用任何地圖 API。時間都是估計。
 "use strict";
-const VERSION = "1.9";
+const VERSION = "2.0";
 
 /* ===== 設定值 ===== */
 const K = {
@@ -2111,6 +2111,7 @@ function renderSettings() {
     <div class="setcard"><h3>AI 模型</h3><p>用 Google 的 ${AI_MODELS[0]}，思考調到最少：回得快，地點和店名也比最快的 Lite 版準。它忙線或不能用時，會自動改用 ${AI_MODELS.slice(1).join("、")}；全部都忙時，倒數後自動再試 ${AI_RETRY.length} 次（不多算 AI 次數）。</p>
       <p class="hint">${AI_LAST ? `剛剛回答的是 ${esc(AI_LAST)}` : "這次開 App 還沒用過 AI"}</p></div>
     ${typeof homeAirCard === "function" ? homeAirCard() : ""}
+    <div class="setcard"><h3>字體大小</h3><p>整個 App 的字一起放大或縮小，會記住你的選擇。</p><div data-textsize></div></div>
     <div class="setcard"><h3>地圖樣式</h3><p>柔和：顏色淡一點，地圖上的站比較清楚；標準：OpenStreetMap 原本的顏色。深色模式會自動調暗。</p>
       <div class="seg"><button class="${load(K.tiles, "soft") === "soft" ? "on" : ""}" data-act="tiles" data-v="soft">柔和</button><button class="${load(K.tiles, "soft") === "osm" ? "on" : ""}" data-act="tiles" data-v="osm">標準</button></div></div>
     <div class="setcard"><h3>住宿最低評分</h3><p>AI 推薦住宿時，Google 評分低於這個分數的不列出。分數是 AI 知道的，不是即時的，訂之前點「看評價」確認。</p>
