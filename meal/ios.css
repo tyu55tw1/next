@@ -221,3 +221,4 @@ input[type=password], input[type=text], input[type=number], .edit input[type=num
 .set .ir.col .acts { margin: 0; }
 .set .ih:first-child { margin-top: 8px; }
 .mlist .lock { background: transparent !important; }
+.set .mr-l { font-size: 13px; color: var(--i-sec); }

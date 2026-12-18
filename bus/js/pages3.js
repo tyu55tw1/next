@@ -145,9 +145,14 @@ function openSettings() {
         irow({ icon: 'key', color: 'blue', title: 'TDX Client ID', value: sec.tdx_id ? esc(sec.tdx_id) : nofill, chev: false }) +
         irow({ icon: 'key', color: 'blue', title: 'TDX Client Secret', value: sec.tdx_secret ? esc(sec.tdx_secret) : nofill, chev: false }) +
         irow({ icon: 'spark', color: 'purple', title: 'Gemini API Key', sub: '問 AI 用', value: sec.gemini ? esc(sec.gemini) : nofill, chev: false }) +
+        irow({ icon: 'cloud', color: 'teal', title: '氣象署金鑰', sub: '自動判斷下雨用', value: sec.cwa ? esc(sec.cwa) : nofill, chev: false }) +
         irow({ title: '<span class="ilink">填寫或修改金鑰</span>', act: 'editKeys', cls: 'act' }), '只存在這支手機，有加密。') +
         igroup('', irow({ icon: 'doc', color: 'teal', title: '申請 TDX 金鑰', act: 'openUrl', arg: 'https://tdx.transportdata.tw/register' }) +
-          irow({ icon: 'doc', color: 'purple', title: '申請 Gemini 金鑰', act: 'openUrl', arg: 'https://aistudio.google.com/apikey' }), '還沒有金鑰的話，兩個都可以免費申請。');
+          irow({ icon: 'doc', color: 'purple', title: '申請 Gemini 金鑰', act: 'openUrl', arg: 'https://aistudio.google.com/apikey' }) +
+          irow({ icon: 'doc', color: 'teal', title: '申請氣象署金鑰', act: 'openUrl', arg: 'https://opendata.cwa.gov.tw/index' }), '還沒有金鑰的話，都可以免費申請。');
+      h += igroup('下雨',
+        irow({ icon: 'cloud', color: 'blue', title: '規劃路線前自動判斷下雨', sub: RainAuto.status(), value: iswitch(RainAuto.on(), 'rainAuto', '', '自動判斷下雨'), chev: false }),
+        '用起點附近的氣象署雨量站，有在下雨就自動少走路。');
       h += igroup('我的地點',
         irow({ icon: 'home', color: 'orange', title: '家', value: pl.home ? esc(pl.home.name) : '設定', act: 'setPlace', arg: 'home' }) +
         irow({ icon: 'school', color: 'indigo', title: '公司／學校', value: pl.school ? esc(pl.school.name) : '設定', act: 'setPlace', arg: 'school' }) +
@@ -175,8 +180,8 @@ function openSettings() {
         irow({ icon: 'gauge', color: 'teal', title: 'TDX 這一分鐘用了', value: `${b.used || 0} / ${b.limit || 5} 次${b.wait ? `，要等 ${b.wait} 秒` : ''}`, chev: false }) +
         irow({ icon: 'gauge', color: 'indigo', title: '台鐵開放資料（24 小時）', value: (() => { const o = Native.openQuota()['ods.railway.gov.tw'] || {}; return `${o.used || 0} / ${o.limit || 40} 次`; })(), chev: false }) +
         (NB ? irow({ icon: 'spark', color: 'orange', title: '示範模式', value: iswitch(isDemo(), isDemo() ? 'demoOff' : 'demoOn', '', '示範模式'), chev: false }) : '') +
-        irow({ icon: 'info', color: 'gray', title: '版本', value: `公車新版 ${esc(window.WEB_VER || (NB ? NB.ver() : 'web'))}`, chev: false }) +
-        irow({ icon: 'doc', color: 'gray', title: '資料來源', sub: '交通部 TDX 運輸資料流通服務、臺鐵開放資料平台、OpenStreetMap', chev: false }));
+        irow({ icon: 'info', color: 'gray', title: '版本', value: `公車新版 ${esc(NB ? NB.ver() : 'web')}`, chev: false }) +
+        irow({ icon: 'doc', color: 'gray', title: '資料來源', sub: '交通部 TDX 運輸資料流通服務、臺鐵開放資料平台、中央氣象署開放資料、OpenStreetMap', chev: false }));
       pg.body.innerHTML = h;
       fillIcons(pg.body);
       const w = $('#cWalk', pg.body); if (w) w.addEventListener('change', () => Cfg.set({ walk: clamp(+w.value || 0, 0, 60) }));
@@ -197,7 +202,7 @@ function openSettings() {
 }
 UI.on('settings', () => openSettings());
 UI.on('reminders', () => openReminders());
-UI.on('openUrl', a => { if (/^https:\/\/(tdx\.transportdata\.tw|aistudio\.google\.com)\//.test(a) || /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&/.test(a)) Native.open(a); });
+UI.on('openUrl', a => { if (/^https:\/\/(tdx\.transportdata\.tw|aistudio\.google\.com|opendata\.cwa\.gov\.tw)\//.test(a) || /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&/.test(a)) Native.open(a); });
 UI.on('editKeys', async () => {
   const has = Native.hasTdx() || Native.hasGemini();
   if (has) { const r = await Native.auth('修改金鑰'); if (r.status !== 200) { toast('沒有通過驗證'); return; } }
@@ -205,6 +210,7 @@ UI.on('editKeys', async () => {
     <div class="field"><label>TDX Client ID</label><input id="kId" autocomplete="off" spellcheck="false"></div>
     <div class="field"><label>TDX Client Secret</label><input id="kSec" type="password" autocomplete="off"></div>
     <div class="field"><label>Gemini API Key</label><input id="kGem" type="password" autocomplete="off"><div class="hint">只有「問 AI」會用到</div></div>
+    <div class="field"><label>氣象署金鑰（授權碼）</label><input id="kCwa" type="password" autocomplete="off"><div class="hint">只有「自動判斷下雨」會用到</div></div>
     <div class="acts"><button class="btn ghost" data-act="keyClear">清除全部</button><button class="btn main" data-act="keySave">儲存</button></div>`);
 });
 UI.on('keySave', () => {
@@ -212,6 +218,7 @@ UI.on('keySave', () => {
   if (v('kId').trim()) Native.setSecret('tdx_id', v('kId').trim());
   if (v('kSec').trim()) Native.setSecret('tdx_secret', v('kSec').trim());
   if (v('kGem').trim()) Native.setSecret('gemini', v('kGem').trim());
+  if (v('kCwa').trim()) Native.setSecret('cwa', v('kCwa').trim());
   UI.closeSheet();
   toast('存好了');
   const t = UI.top(); if (t && t.draw) t.draw();
@@ -219,7 +226,7 @@ UI.on('keySave', () => {
   if (Native.hasTdx() && !Store.hasBus()) DL.all();
 });
 UI.on('keyClear', () => {
-  for (const n of ['tdx_id', 'tdx_secret', 'gemini']) Native.setSecret(n, '');
+  for (const n of ['tdx_id', 'tdx_secret', 'gemini', 'cwa']) Native.setSecret(n, '');
   UI.closeSheet();
   toast('金鑰都清掉了');
   const t = UI.top(); if (t && t.draw) t.draw();

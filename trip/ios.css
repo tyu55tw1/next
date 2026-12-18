@@ -272,3 +272,31 @@ button.ir:disabled { opacity: .4; }
 .stepper button { border: 0 !important; background: var(--i-fill); color: var(--i-blue); }
 .mapchip { border: 0 !important; background: var(--i-bar); color: var(--i-blue); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
 @media (min-width: 720px) { .trip .panel { border-left: .5px solid var(--i-sep) !important; border-radius: 0; } }
+
+/* ── 第二批：出發提醒、旅遊日記 ── */
+.tg-row, .tg-stop { display: flex; align-items: center; gap: 12px; background: var(--i-card); border-radius: 12px; padding: 12px 16px; }
+.tg-row .grow, .tg-stop .grow { flex: 1; min-width: 0; }
+.tg-row b, .tg-stop b { font-size: 17px; font-weight: 400; color: var(--i-ink); display: block; }
+.tg-stop small { font-size: 13px; color: var(--i-sec); }
+.tg-stop { border-radius: 0; }
+.tg-stop:first-of-type { border-radius: 12px 12px 0 0; }
+.tg-stop:last-of-type { border-radius: 0 0 12px 12px; }
+.tg-stop:only-of-type { border-radius: 12px; }
+.tg-stop + .tg-stop { box-shadow: inset 0 .5px 0 var(--i-sep); }
+.tg-sw { position: relative; width: 51px; height: 31px; border-radius: 999px; background: var(--i-fill2); flex: none; transition: background .2s; border: 0; padding: 0; }
+.tg-sw i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06); transition: transform .2s; }
+.tg-sw.on { background: var(--i-green); }
+.tg-sw.on i { transform: translateX(20px); }
+.tg-h { margin: 22px 4px 6px; font-size: 13px; font-weight: 400; color: var(--i-sec); text-transform: none; }
+.tg-days { display: flex; gap: 0; overflow-x: auto; background: var(--i-fill); border-radius: 9px; padding: 2px; margin: 8px 0; }
+.tg-days button { flex: 1 0 auto; height: 32px; padding: 0 12px; border-radius: 7px; border: 0; background: transparent; font-size: 14px; font-weight: 500; color: var(--i-ink); }
+.tg-days button.on { background: var(--i-thumb); font-weight: 600; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+.tg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; border-radius: 12px; overflow: hidden; margin: 6px 0 10px; }
+.tg-ph, .tg-add { position: relative; aspect-ratio: 1; border: 0; padding: 0; background: var(--i-fill); overflow: hidden; }
+.tg-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tg-ph span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 4px; font-size: 11px; color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.55)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-add { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--i-blue); font-size: 28px; font-weight: 300; }
+.tg-add small { font-size: 13px; font-weight: 500; }
+.tg-add[disabled] { opacity: .4; }
+.tg-big { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: #000; display: block; }
+.tg-txt { min-height: 120px; border-radius: 12px; }

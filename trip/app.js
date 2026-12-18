@@ -4,7 +4,7 @@
 // 地圖：Leaflet（放在 APK 裡）＋ CARTO／OpenStreetMap 圖磚；地名查座標用 Nominatim（一秒最多 1 次、有快取）。
 // 導航、訂房搜尋一律開 Google 地圖／訂房網站的網址，不用任何地圖 API。時間都是估計。
 "use strict";
-const VERSION = "2.1";
+const VERSION = "2.2";
 
 /* ===== 設定值 ===== */
 const K = {
@@ -2215,6 +2215,7 @@ document.addEventListener("click", e => {
         ...(T.days.length > 1 ? [{t: "移到別天", ico: "📅", fn: () => moveDaySheet(S.day, i)}] : []),
         {t: "在這站後面加一站", ico: "➕", fn: () => addStopSheet(i + 1)},
         {t: "在 Google 地圖看", ico: "🗺️", fn: () => openUrl(mapSearch(placeQ(T, s)))},
+        ...(typeof goClockItem === "function" ? goClockItem(S.day, i) : []),
         {t: "刪除這站", ico: "🗑️", danger: true, fn: () => deleteStop(S.day, i)},
       ]);
       break;

@@ -586,6 +586,7 @@ function goHtml() {
     ${c && c.cur !== "TWD" ? `<button class="ktile" data-act="kit-fx"><span class="ke">💱</span><b>匯率</b><small>${fxNow(T) ? `1 ${c.cur} ≈ NT$${fxNow(T).r.toFixed(fxNow(T).r < 0.1 ? 4 : 3)}` : "點一下查"}</small></button>` : ""}
     <button class="ktile" data-act="kit-split"><span class="ke">👥</span><b>多人分帳</b><small>${typeof splitTileText === "function" ? splitTileText(T) : "誰付了、誰該給誰"}</small></button>
     <button class="ktile" data-act="kit-tix"><span class="ke">🎫</span><b>票券</b><small>${k.tix.length ? `${k.tix.length} 張${tx ? ` · 今天能用 ${tx} 張` : ""}` : "周遊券、門票、車票"}</small></button>
+    ${typeof goExtraTiles === "function" ? goExtraTiles(T) : ""}
     <button class="ktile" data-act="kit-note"><span class="ke">📝</span><b>筆記</b><small>${k.note ? esc(k.note.split("\n")[0].slice(0, 14)) : "快速記一下"}</small></button>
   </div>`;
   if (c && c.plug) h += `<p class="hint">🔌 ${esc(c.n)}插座：${esc(c.plug)}</p>`;

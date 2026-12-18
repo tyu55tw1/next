@@ -30,7 +30,7 @@
     });
   }
   const back = (id, ...a) => { if (waits[id]) waits[id](...a); };
-  window.onSaved = back; window.onOpened = back; window.onFolder = back; window.onVoice = back;
+  window.onSaved = back; window.onOpened = back; window.onFolder = back; window.onVoice = back; window.onCloud = back;
   const b64utf8 = s => { const u = new TextEncoder().encode(s); let o = ""; for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); };
   const b64bytes = u => { let o = ""; for (let i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); };
   const utf8b64 = b => new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0)));
@@ -572,11 +572,51 @@
     return out;
   }
   // 每週自動備份（存到選好的資料夾，留最近幾份）
+  //   1.4：也寫進雲端備份檔（Google 雲端硬碟等，設定 → 備份到雲端）
+  const cloudInfo = () => { try { return B() && B().cloud ? JSON.parse(B().cloud() || "null") : null; } catch (e) { return null; } };
+  function cloudBackup(data) {
+    const e = B().writeCloud(data || b64utf8(backupJson()));
+    if (!e) store.set("next.cloud.last", Date.now());
+    return e;
+  }
   function autoBackup() {
     if (!(B() && B().writeFolder)) return "這個 App 版本不能自動備份";
-    const e = B().writeFolder(backupName(), "application/json", b64utf8(backupJson()), "生活助手備份-", cfg().backup.keep || 8);
-    if (!e) store.set("next.backup.last", {at: Date.now(), how: "自動"});
-    return e;
+    const hasF = !!(B().folder && B().folder()), hasC = !!cloudInfo();
+    if (!hasF && !hasC) return "還沒選備份資料夾或雲端備份檔";
+    const data = b64utf8(backupJson()), errs = [];
+    if (hasF) { const e = B().writeFolder(backupName(), "application/json", data, "生活助手備份-", cfg().backup.keep || 8); if (e) errs.push((hasC ? "資料夾：" : "") + e); }
+    if (hasC) { const e = cloudBackup(data); if (e) errs.push((hasF ? "雲端：" : "") + e); }
+    if (errs.length < (hasF ? 1 : 0) + (hasC ? 1 : 0)) store.set("next.backup.last", {at: Date.now(), how: "自動"});
+    return errs.join("；");
+  }
+  const b64text = b => { const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); };
+  async function cloudSheet(draw) {
+    const ci = cloudInfo();
+    if (!ci) {
+      if (!(B() && B().pickCloud)) return UI.toast("要更新到新版生活助手 App 才能備份到雲端");
+      UI.toast("在下一個畫面左上角選「雲端硬碟」，再選要放的資料夾，按儲存");
+      const r = await shell(id => B().pickCloud(id));
+      if (!r || !r[0]) { draw(); return UI.toast("沒有選，沒設定雲端備份"); }
+      const e = cloudBackup();
+      if (!cfg().backup.on) setCfg("backup", {on: true});
+      UI.toast(e ? "選好了，但這次沒寫成：" + e : `備份到${r[0]}了，之後每週自動更新`);
+      draw();
+      return;
+    }
+    const last = store.get("next.cloud.last", 0), d = last ? new Date(last) : null;
+    const w = UI.sheet("備份到雲端", `<div class="cap" style="text-align:left;margin-top:0">存在 ${esc(ci.where)} 的「${esc(ci.name)}」${d ? `，上次更新 ${d.getMonth() + 1}/${d.getDate()} ${z2(d.getHours())}:${z2(d.getMinutes())}` : ""}。
+      每週自動備份時會一起更新這個檔（整個蓋掉，所以雲端只有一份最新的）。App 自己不連雲端、不用金鑰，由${esc(ci.where)} App 負責上傳。</div>
+      <button class="btn block press" data-c="now">現在備份到雲端</button>
+      <button class="btn ghost block press" data-c="restore" style="margin-top:8px">從雲端備份還原</button>
+      <button class="btn ghost block press" data-c="change" style="margin-top:8px">換一個位置</button>
+      <button class="btn danger block press" data-c="off" style="margin-top:8px">不要備份到雲端</button>`);
+    w.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => {
+      const k = b.dataset.c;
+      if (k === "now") { const e = cloudBackup(); UI.closeSheet(); UI.toast(e || `備份到${ci.where}了`); if (!e) store.set("next.backup.last", {at: Date.now(), how: "雲端"}); draw(); }
+      if (k === "restore") { const b6 = B().readCloud(); UI.closeSheet(); if (!b6) return UI.toast("讀不到雲端備份檔（可能被刪掉或搬走了）"); restoreFrom(b64text(b6), ci.name); }
+      if (k === "change") { UI.closeSheet(); B().clearCloud(); cloudSheet(draw); }
+      if (k === "off") { B().clearCloud(); UI.closeSheet(); UI.toast("不再備份到雲端（雲端上的檔案還在）"); draw(); }
+    });
   }
 
   // ════════════════════════════════════════════════════════════════════
@@ -781,6 +821,8 @@
     widget: {slots: day => [[hmMs(day, "06:10"), "wg:" + day.iso + ":1"], [hmMs(day, "12:10"), "wg:" + day.iso + ":2"], [hmMs(day, "17:10"), "wg:" + day.iso + ":3"]],
       run: async () => { await widgetRefresh(); return true; }},
   };
+  // 生活助手 1.4：remind.js（生日紀念日、喝水）在 next.js 前面載入，把它的提醒加進來（App 畫面和背景 runner 都會加）
+  for (const f of window.EXTRA_JOBS || []) { try { Object.assign(JOBS, f({notify, note, tw, twMs, hmMs, addDay, store, hash: s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }, test: () => !!TEST})); } catch (e) { /* 這一項壞了不影響其他提醒 */ } }
   const LIFE_led = () => { try { const s = JSON.parse(localStorage.getItem("life.v1") || "{}"); return Array.isArray(s.p && s.p.ledger) ? s.p.ledger : []; } catch (e) { return []; } };
 
   // 1.1：分類預算、固定支出、稍後再說、到價通知（資料存在 life.v1 的 p 或 next.*）
@@ -820,7 +862,7 @@
   // 背景紀錄：每次醒來做了什麼（最近 80 筆）
   function jobLog(o) { const a = store.get("next.joblog", []) || []; a.unshift(Object.assign({at: Date.now()}, o)); store.set("next.joblog", a.slice(0, 80)); }
   const JOB_NAME = {summary: "早上摘要", rain: "出門帶傘", dues: "繳費提醒", outage: "停水停電", garbage: "垃圾車", truck: "垃圾車快到了", invoice: "發票對獎", lotto: "樂透對獎",
-    backup: "每週備份", widget: "更新小工具", budget: "分類預算", recur: "固定支出", snooze: "稍後再說", price: "到價通知", oil: "油價預告"};
+    backup: "每週備份", widget: "更新小工具", anniv: "生日紀念日", water: "喝水", budget: "分類預算", recur: "固定支出", snooze: "稍後再說", price: "到價通知", oil: "油價預告"};
   async function testJob(name) {
     const j = JOBS[name];
     if (!j) return {err: "沒有這項"};
@@ -958,7 +1000,7 @@
   const tiles = (k, list, cur) => `<div class="tiles four">${list.map(t => `<button class="tile press" aria-pressed="${t === cur}" data-nxt="${k}" data-v="${t}">${t}</button>`).join("")}</div>`;
   function settingsHtml(v) {
     const c = cfg(), x = ctx(), gf = (x.mine || {}).garbage_fav, st = (() => { try { return JSON.parse(B().sumState()); } catch (e) { return null; } })();
-    const city = (gf && gf.city) || x.county, bk = store.get("next.backup.last", null), folder = B() && B().folder ? B().folder() : "";
+    const city = (gf && gf.city) || x.county, bk = store.get("next.backup.last", null), folder = B() && B().folder ? B().folder() : "", ci = cloudInfo(), cl = store.get("next.cloud.last", 0);
     const ago = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${z2(d.getHours())}:${z2(d.getMinutes())}`; };
     const img = B() && B().imgCache ? +B().imgCache() : 0;
     return `<div class="label" data-nxsec="remind"><span>提醒</span><span>App 自己到時間查、跳通知</span></div><div class="cardlist">
@@ -975,10 +1017,11 @@
       <div class="cap" style="text-align:left">提醒是手機自己排時間的，可能晚幾分鐘；手機很省電的時候會晚更多。${st && !st.notify ? "<br><b>通知還沒開：按上面任何一個開關會問你。</b>" : ""}${st && !st.battery ? `<br><b>想準時一點：</b><button class="textbtn" style="padding:0" data-nxk="battery">把電池設成不受限制</button>` : ""}</div>
       <div class="label" data-nxsec="backup"><span>備份與搬家</span></div><div class="cardlist">
       <button class="setrow press" data-nxk="bk"><span class="w"><b>立刻備份</b><span>所有設定和資料存成一個備份檔（金鑰不會放進去）</span></span>${v(bk ? ago(bk.at) : "還沒備份")}</button>
+      <button class="setrow press" data-nxk="cloud"><span class="w"><b>☁️ 備份到雲端</b><span>${ci ? `存在 ${esc(ci.where)} 的「${esc(ci.name)}」，每週自動更新` : "在 Google 雲端硬碟（或 OneDrive、Dropbox）放一個備份檔，每週自動更新，換手機也拿得回來"}</span></span>${v(ci ? (cl ? ago(cl) : "已設定") : "開始")}</button>
       <button class="setrow press" data-nxk="rs"><span class="w"><b>從備份檔還原／搬電腦版資料</b><span>選這個 App 的備份檔，或電腦版生活助手的 state.json（記帳、自選股、持股、繳費、設定）</span></span>${v("")}</button>
       <button class="setrow press" data-nxk="paste"><span class="w"><b>貼上舊版匯出的記帳</b><span>舊版：設定 → 匯出記帳 → 複製，再貼過來</span></span>${v("")}</button>
-      <div class="setrow"><span class="w"><b>每週自動備份</b><span>每週日 ${c.backup.time} 存到選好的資料夾，留最近 ${c.backup.keep} 份</span></span>${sw("backup", c.backup.on, "每週自動備份")}</div>
-      ${c.backup.on || folder ? `<button class="setrow press" data-nxk="folder"><span class="w"><b>備份資料夾</b><span>建議選「下載」或雲端硬碟同步的資料夾</span></span>${v(esc(folder || "還沒選"))}</button>` : ""}
+      <div class="setrow"><span class="w"><b>每週自動備份</b><span>每週日 ${c.backup.time} 存到${ci ? "雲端備份檔" : ""}${ci && folder ? "和" : ""}${folder || !ci ? `選好的資料夾，留最近 ${c.backup.keep} 份` : ""}</span></span>${sw("backup", c.backup.on, "每週自動備份")}</div>
+      ${(c.backup.on && !ci) || folder ? `<button class="setrow press" data-nxk="folder"><span class="w"><b>備份資料夾</b><span>存在手機的資料夾（建議選「下載」）</span></span>${v(esc(folder || "還沒選"))}</button>` : ""}
       </div>
       <div class="label"><span>主畫面小工具</span></div>
       <div class="cap" style="text-align:left">長按手機主畫面空白處 → 小工具 → 找「生活助手新版」拖到主畫面。會顯示天氣、這個月花多少、今天要注意的事，一天自己更新幾次，打開 App 也會更新。</div>
@@ -989,7 +1032,7 @@
     const q = s => body.querySelector(s);
     body.querySelectorAll("[data-nx]").forEach(b => b.onclick = async () => {
       const k = b.dataset.nx, c = cfg()[k], on = !c.on;
-      if (k === "backup" && on && !(B() && B().folder && B().folder())) {
+      if (k === "backup" && on && !(B() && B().folder && B().folder()) && !cloudInfo()) {
         const r = await shell(id => B().pickFolder(id));
         if (!r || !r[0]) return UI.toast("要先選一個資料夾才能自動備份");
       }
@@ -1004,6 +1047,7 @@
     on("battery", () => B() && B().openBattery && B().openBattery());
     on("bk", async () => { await backupNow(); draw(); });
     on("rs", restorePick);
+    on("cloud", () => cloudSheet(draw));
     on("paste", () => pasteLedger(""));
     on("folder", async () => { const r = await shell(id => B().pickFolder(id)); if (r && r[0]) UI.toast("選好了：" + r[0]); draw(); });
     on("img", () => L().askSheet("清掉存在手機的圖片？", `<div class="cap" style="text-align:left">下次看到會再上網抓。</div>`, "清掉", () => { if (B() && B().clearImg) B().clearImg(); UI.toast("清掉了"); draw(); }));

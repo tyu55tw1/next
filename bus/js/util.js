@@ -71,6 +71,7 @@ const IC = {
   doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
   send: '<path d="M4 12l16-7.5-6 16.5-2.5-6.5z"/>',
   key: '<circle cx="8" cy="14" r="4"/><path d="M11 11l8.5-8.5M16 6l2.5 2.5M14 8l2 2"/>',
+  cloud: '<path d="M7 17a4 4 0 0 1-.6-7.95A6 6 0 0 1 17.7 8.2 4.5 4.5 0 0 1 17.5 17z"/><path d="M8 20l-1 2M12 20l-1 2M16 20l-1 2"/>',
   metro: '<rect x="5" y="3.5" width="14" height="13.5" rx="4"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/><circle cx="9" cy="14" r=".7" fill="currentColor"/><circle cx="15" cy="14" r=".7" fill="currentColor"/>',
   hsr: '<path d="M4 15.5c0-5 3.5-9.5 10-9.5h2.5c2 0 3.5 1.5 3.5 3.5v6z"/><path d="M4 15.5h16M7 19.5l2-4M17 19.5l-2-4M13.5 6v5h6.5"/>'
 };
@@ -114,5 +115,4 @@ function mdLite(s) {
   return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^\s*[-*]\s+/gm, '• ');
 }
 
-// 工廠加：畫面版本（App 本身的 ver() 寫死 2.0，下次重包 APK 再修）
-window.WEB_VER = '2.3';
+window.WEB_VER = '2.4';

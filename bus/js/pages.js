@@ -366,7 +366,7 @@ const RouteTab = {
       h += OdFav.chips() + `<div class="od"><button class="odf" data-act="pickPlace" data-arg="from"><small>起點</small><b>${pl(RouteTab.from)}</b></button><button class="swapbtn" data-act="swapPlan" aria-label="對調">${ic('swaph')}</button><button class="odf" data-act="pickPlace" data-arg="to"><small>終點</small><b>${pl(RouteTab.to)}</b></button></div>
         <div class="lbl">搭什麼</div><div class="chips">${[['thsr', '高鐵'], ['tra', '台鐵'], ['bus', '公車'], ['metro', '捷運']].map(([k, n]) => `<button class="chip${RouteTab.modes.includes(k) ? ' on' : ''}" data-act="pmode" data-arg="${k}">${n}</button>`).join('')}</div>
         <div class="lbl">偏好</div><div class="seg">${[['fast', '最快'], ['balance', '平衡'], ['cheap', '最省錢']].map(([k, n]) => `<button class="${RouteTab.pref === k ? 'on' : ''}" data-act="pref" data-arg="${k}">${n}</button>`).join('')}</div>
-        <div class="chips" style="margin-top:4px"><button class="chip${RouteTab.rain ? ' on' : ''}" data-act="rainMode">☔ 下雨少走路${RouteTab.rain ? '（開）' : ''}</button></div>${RouteTab.rain ? '<div class="small mute" style="margin:-2px 2px 8px">兩頭走路限制在 8 分鐘內，結果照走路時間由少到多排。</div>' : ''}
+        <div class="chips" style="margin-top:4px"><button class="chip${RouteTab.rain ? ' on' : ''}" data-act="rainMode">☔ 下雨少走路${RouteTab.rain ? '（開）' : ''}</button></div>${RouteTab.rain ? '<div class="small mute" style="margin:-2px 2px 8px">兩頭走路限制在 8 分鐘內，結果照走路時間由少到多排。</div>' : (window.RainAuto ? RainAuto.note() : '')}
         <div class="lbl" style="margin-top:4px">出發時間</div><div class="chips"><button class="chip${RouteTab.when ? '' : ' on'}" data-act="pwhen" data-arg="now">現在</button><button class="chip${RouteTab.when ? ' on' : ''}" data-act="pwhen" data-arg="pick">${RouteTab.when ? esc(whenText(RouteTab.when)) : '指定時間'}</button></div>
         <div style="height:14px"></div><button class="btn main big${ready ? '' : ' dim'}" data-act="doPlan">${RouteTab.busy ? '規劃中…' : '規劃路線'}</button>
         <div class="hint">選好起點和終點後按「規劃路線」。用的是交通部 TDX 的路線規劃。</div><div id="plist"></div>`;
@@ -405,7 +405,10 @@ const RouteTab = {
     RouteTab.busy = true;
     RouteTab.result = null;
     RouteTab.render();
-    const r = await Plan.maas(RouteTab.from, RouteTab.to, RouteTab.pref, { modes: RouteTab.modes, depart: RouteTab.when, rain: RouteTab.rain });
+    RouteTab.autoRain = null;
+    if (!RouteTab.rain && window.RainAuto) { try { RouteTab.autoRain = await RainAuto.check(RouteTab.from); } catch (e) { } }
+    const rainy = RouteTab.rain || !!(RouteTab.autoRain && RouteTab.autoRain.rain);
+    const r = await Plan.maas(RouteTab.from, RouteTab.to, RouteTab.pref, { modes: RouteTab.modes, depart: RouteTab.when, rain: rainy });
     RouteTab.result = { maas: r, direct: Plan.direct(RouteTab.from, RouteTab.to) };
     RouteTab.busy = false;
     RouteTab.pick = null;

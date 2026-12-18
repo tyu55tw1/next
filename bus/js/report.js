@@ -18,7 +18,7 @@ const Report = {
     const cfg = Cfg.get();
     const head = [
       '【公車新版 回報】',
-      '版本：' + (window.WEB_VER || (NB ? (() => { try { return NB.ver(); } catch (e) { return '?'; } })() : 'web')) + (isDemo() ? '（示範模式）' : ''),
+      '版本：' + (NB ? (() => { try { return NB.ver(); } catch (e) { return '?'; } })() : 'web') + (isDemo() ? '（示範模式）' : ''),
       '時間：' + new Date().toLocaleString('zh-TW', { hour12: false }),
       '畫面：' + (UI.stack && UI.stack.length ? (UI.stack[UI.stack.length - 1].title || '詳細頁') : '分頁 ' + UI.tab),
       '縣市：' + (cfg.cities || []).join('、') + '　字體：' + (window.TextSize ? TextSize.get() : 'm'),

@@ -112,3 +112,15 @@
 .dl-tile b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
 .dl-tile small { color: var(--dl-mute); font-size: 12px; }
 .dl-note { font-size: 13px; color: var(--dl-mute); line-height: 1.5; margin: 8px 4px; }
+
+/* 生活助手 1.4：生日紀念日、吃藥喝水（remind.js） */
+.btn.sm { min-height: 34px; padding: 6px 12px; font-size: 14px; border-radius: 10px; width: auto; flex: none; }
+.rm-warn { display: block; width: 100%; text-align: left; margin-bottom: 10px; box-shadow: inset 4px 0 0 var(--led); }
+.rm-warn b { display: block; } .rm-warn span { font-size: 13px; color: var(--muted); }
+.rm-water { text-align: center; }
+.rm-cups { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 24px; margin: 4px 0 12px; }
+.rm-cups span { opacity: .25; filter: grayscale(1); } .rm-cups span.on { opacity: 1; filter: none; }
+.rm-wbtn { display: flex; gap: 8px; } .rm-wbtn .btn { flex: 1; } .rm-wbtn .btn.ghost { flex: 0 0 64px; }
+.rm-time { width: auto; min-width: 7.5em; padding: 6px 10px; }
+.rm-med + .rm-med { border-top: 1px solid var(--line); }
+.rm-med .setrow { padding-left: 28px; }

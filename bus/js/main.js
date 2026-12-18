@@ -40,6 +40,11 @@ window.appOpen = o => {
   if (o === 'settings') return openSettings();
   const [kind, id] = o.split(':');
   if (kind === 'train' && id) return openTrain(id, ymd(), null);
+  if (kind === 'stop' && id) {   // 桌面小工具點一列
+    const x = Home.saved().find(s => s.id === id);
+    if (x && x.t === 'bus') return openRoute(x.city, x.route, x.dir || 0, x.stop);
+    return;
+  }
   if (kind === 'route' && id) {
     const r = Native.getReminders().find(x => x.id === id);
     if (r && r.kind === 'bus') openRoute(r.city, r.routeUID, r.dir || 0, r.stopUID);

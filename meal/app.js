@@ -4,7 +4,7 @@
 // 問幾個問題（什麼時候吃、幾個人、預算、過敏、電器）→ 從內建食譜排出一週菜單 → 每道有份數、食材、步驟、購物清單。
 // AI（選用）：用使用者自己的 Gemini 免費金鑰，只存在手機上；在 App 裡走原生連線（避開 CORS），429 會倒數。
 
-const VERSION = "1.5";
+const VERSION = "1.6";
 const STORE = "mt_v1", KEY_STORE = "mt_key";
 const DAYS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
 const DAY_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -492,6 +492,7 @@ function settingsHTML() {
   return topbar("設定") + `<main class="pad set">
     ${I.group("外觀", `<div class="ir col">${seg}</div>`)}
     ${I.group("字體大小", `<div class="ir col"><div data-textsize></div></div>`, "整個 App 的字一起放大或縮小，會記住你的選擇。")}
+    ${typeof menuRemHTML === "function" ? menuRemHTML() : ""}
     ${I.group("菜單", I.row({icon: I.ic("calendar"), color: "orange", title: "重新回答問題", sub: `${esc(whenOf(S.prefs.when).name)}・${S.prefs.people} 人・預算 ${money(S.prefs.budget)}`, attrs: 'data-act="requiz"', cls: "press"}) +
       I.row({icon: I.ic("book"), color: "brown", title: "我的食譜", value: Object.keys(S.mine).length, attrs: 'data-act="mine"', cls: "press"}))}
     ${I.group("✨ AI 新食譜（選用）", `<div class="ir col"><div class="ir0"><span class="ii c-purple">${I.ic("key")}</span><span class="it"><b>Gemini API 金鑰</b><small id="keymsg">${k ? "已存金鑰。" : "還沒有金鑰，內建食譜一樣能用。"}</small></span></div>
