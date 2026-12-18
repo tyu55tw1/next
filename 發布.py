@@ -6,11 +6,11 @@
 import hashlib, json, pathlib, shutil, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
-APPS = {  # 代號: (專案資料夾, 第一個有線上更新的外殼 versionCode)
-    "bus": ("BusNext", 12),
-    "life": ("LifeNext", 5),
-    "meal": ("MealTable", 5),
-    "trip": ("TripNext", 11),
+APPS = {  # 代號: (專案資料夾, 預設 minShell＝目前畫面需要的最低外殼 versionCode；12/19 第二批畫面用到新橋接，升上來)
+    "bus": ("BusNext", 13),
+    "life": ("LifeNext", 6),
+    "meal": ("MealTable", 6),
+    "trip": ("TripNext", 12),
 }
 
 args = [a for a in sys.argv[1:]]
