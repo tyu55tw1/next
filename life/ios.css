@@ -228,3 +228,12 @@ button.setrow:active, .rowi[role="button"]:active { opacity: 1; background: var(
 /* 圖表 */
 .nx-bars > span > i { background: var(--i-blue); }
 .nx-bars > span.over > i { background: var(--i-red); }
+
+/* 工廠修（12/19）：next.css 手機版給分頁圖示 52 寬＋左右 14 內距，被上面縮成 26 寬後圖示被擠不見、只剩膠囊底；這裡蓋回 iOS 樣式 */
+@media (max-width: 599px) {
+  .tabs { border-radius: 0; box-shadow: none; background: var(--i-bar); border-top: .5px solid var(--i-sep);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+  .tabs button svg { width: 26px; height: 26px; padding: 0; border-radius: 0; background: none; }
+  .tabs button[aria-selected="true"] svg { background: none; }
+  .tabs button[aria-selected="true"] { font-weight: 500; }
+}

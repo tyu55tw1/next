@@ -1,5 +1,5 @@
 {
- "ver": "db0d5e3931f0",
+ "ver": "da79468d4f00",
  "minShell": 5,
  "files": {
   "app.css": "38841b326a3402d06e23c530ac33853d2d52d8bf10a515275eb2ae023558d6bc",
@@ -19,7 +19,7 @@
   "icons/icon-512.png": "c992b82f0cd059ba2d3b21ea5f814afbb2c47671f69f231fa0d84c818d529333",
   "icons/icon-maskable-512.png": "938ede89a77d6903c01dba9414ae0b1c20c2f394b2352b48ba1a17ab9ac804f5",
   "index.html": "d33ab50aac25f01fbc8b70be4d20af7f77d24ffabe8e0f70f29a0b56bfcd1c28",
-  "ios.css": "99616c0ec1bdb78291fb89e3615dcd498bbc02bda44c28dabe36095ec94de0b9",
+  "ios.css": "40962ec48b5b7b80b9375802d9422de8e18a30e5d522eb669412f770010619c1",
   "ios.js": "e8beb85caf1aa62ad822f36d89cc9e215d08a0deab35ce1feaaa6f78503002cf",
   "lib/jsQR-LICENSE.txt": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
   "lib/jsQR.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
