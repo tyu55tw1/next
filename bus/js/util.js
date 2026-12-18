@@ -113,3 +113,6 @@ function toast(msg, ms = 2600) {
 function mdLite(s) {
   return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^\s*[-*]\s+/gm, '• ');
 }
+
+// 工廠加：畫面版本（App 本身的 ver() 寫死 2.0，下次重包 APK 再修）
+window.WEB_VER = '2.3';
