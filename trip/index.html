@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>行程規劃</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- 行程規劃：AI 旅行規劃。全部檔案在 APK 裡（Leaflet 也是），只有地圖圖磚、AI、地名查座標要網路。
+     Gemini 金鑰、行程、打包清單只存在這支手機（localStorage）。 -->
+<div class="app" id="app">
+
+  <!-- 首頁 -->
+  <section class="view" data-view="home" hidden>
+    <div class="doodles" aria-hidden="true"></div>
+    <header class="top">
+      <div class="brand"><span class="logo" aria-hidden="true"></span><div><h1>行程規劃</h1><div class="sub">AI 幫你一站一站排好旅程</div></div></div>
+      <button class="iconbtn" data-act="go-settings" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+    </header>
+    <div class="scroll"><div class="wrap" id="home-body"></div></div>
+  </section>
+
+  <!-- 問答（一步一張卡片） -->
+  <section class="view ask" data-view="ask" hidden>
+    <div class="doodles" aria-hidden="true"></div>
+    <header class="top plain"><span class="grow"></span><button class="roundx" data-act="back" aria-label="關閉">✕</button></header>
+    <div class="scroll" id="ask-scroll"><div class="wrap" id="ask-body"></div></div>
+    <footer class="askbar">
+      <button class="btn ghost" data-act="ask-clear"><span class="xcirc">✕</span>清除</button>
+      <button class="btn main grow" id="ask-next" data-act="ask-next">繼續</button>
+    </footer>
+  </section>
+
+  <!-- 行程：上地圖、下面板（Fold 打開、寬螢幕：左面板、右地圖） -->
+  <section class="view trip" data-view="trip" hidden>
+    <div class="rbody" id="rbody">
+      <div class="mapbox" id="mapbox">
+        <div id="map"></div>
+        <div class="mapoff" id="mapoff" hidden><div class="mo-in"><span class="mo-ico" aria-hidden="true"></span><b>地圖要有網路</b><small>連上網路後會自動顯示，行程照常可以看、可以改</small></div></div>
+        <button class="mapchip mc-back" data-act="back" aria-label="返回">‹</button>
+        <div class="mapchips">
+          <button class="mapchip" id="mc-hotel" data-act="toggle-hotel"><svg viewBox="0 0 24 24"><path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/></svg><span>住宿</span></button>
+          <button class="mapchip" data-act="fit" aria-label="看全部"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        </div>
+        <div class="attr" id="attr"></div>
+      </div>
+      <div class="panel" id="panel">
+        <div class="grab" id="grab" aria-label="拉動面板"><span></span></div>
+        <div class="phead" id="phead"></div>
+        <div class="scroll" id="trip-scroll"><div id="trip-body"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section class="view" data-view="settings" hidden>
+    <header class="top"><button class="iconbtn" data-act="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1 class="center">設定</h1><span class="iconbtn ghostspace"></span></header>
+    <div class="scroll"><div class="wrap" id="set-body"></div></div>
+  </section>
+
+  <div class="dim" id="dim" data-act="sheet-close"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="grab"><span></span></div>
+    <div class="sh-head"><b id="sh-title"></b><button class="roundx sm" data-act="sheet-close" aria-label="關閉">✕</button></div>
+    <div class="sh-body" id="sh-body"></div>
+  </div>
+  <div class="menu" id="menu" hidden></div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="trip-kit.js"></script>
+</body>
+</html>

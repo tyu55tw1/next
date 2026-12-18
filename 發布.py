@@ -1,0 +1,37 @@
+# 工廠用（2026-12-18）：把 Duet 四個 App 的畫面（assets/www）發布到 GitHub Pages（公開 repo tyu55tw1/next），
+# 手機上的 App 打開時會自動抓新版（WebUpdate.java）。
+# 用法：py 發布.py bus life        （只發指定的；不寫就四個都發）
+#       py 發布.py bus --min 13     （新畫面要用到新外殼功能時：外殼 versionCode 小於 13 的手機不套用）
+# 發完要自己 git add/commit/push（推之前先 git grep AIza）。
+import hashlib, json, pathlib, shutil, sys
+
+ROOT = pathlib.Path(__file__).resolve().parent
+APPS = {  # 代號: (專案資料夾, 第一個有線上更新的外殼 versionCode)
+    "bus": ("BusNext", 12),
+    "life": ("LifeNext", 5),
+    "meal": ("MealTable", 5),
+    "trip": ("TripNext", 11),
+}
+
+args = [a for a in sys.argv[1:]]
+minv = None
+if "--min" in args:
+    i = args.index("--min"); minv = int(args[i + 1]); del args[i:i + 2]
+for app in args or list(APPS):
+    proj, shell = APPS[app]
+    src = ROOT.parent / proj / "app/src/main/assets/www"
+    dst = ROOT / app
+    old = {}
+    if (dst / "manifest.json").is_file():
+        old = json.loads((dst / "manifest.json").read_text(encoding="utf-8"))
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst)
+    files = {}
+    for f in sorted(dst.rglob("*")):
+        if f.is_file() and f.name != "manifest.json":
+            files[f.relative_to(dst).as_posix()] = hashlib.sha256(f.read_bytes()).hexdigest()
+    ver = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()[:12]
+    m = {"ver": ver, "minShell": minv if minv is not None else max(shell, old.get("minShell", 0)), "files": files}
+    (dst / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{app}: {len(files)} 個檔，版本 {ver}（{'沒變' if old.get('ver') == ver else '有更新'}），minShell {m['minShell']}")

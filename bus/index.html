@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>公車新版</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <main class="main" id="main">
+    <section class="tab" id="tab-home"></section>
+    <section class="tab" id="tab-near" hidden></section>
+    <section class="tab" id="tab-route" hidden></section>
+    <section class="tab" id="tab-train" hidden></section>
+    <nav class="nav" id="nav">
+      <button data-act="tab" data-arg="home" class="on"><i data-ic="star"></i><span>常用</span></button>
+      <button data-act="tab" data-arg="near"><i data-ic="pin"></i><span>附近</span></button>
+      <button data-act="tab" data-arg="route"><i data-ic="route"></i><span>查路線</span></button>
+      <button data-act="tab" data-arg="train"><i data-ic="train"></i><span>火車</span></button>
+    </nav>
+  </main>
+  <aside class="stack" id="stack"><div class="sidehint" id="sidehint"><i data-ic="bus"></i><p>點左邊的站牌、路線或班次，<br>這裡會顯示詳細。</p></div></aside>
+</div>
+<div class="sheetbg" id="sheetbg" hidden></div>
+<div class="sheet" id="sheet" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<script src="js/util.js"></script>
+<script src="js/mock.js"></script>
+<script src="js/native.js"></script>
+<script src="js/data.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/pages2.js"></script>
+<script src="js/pages3.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
