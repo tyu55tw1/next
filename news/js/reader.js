@@ -8,7 +8,7 @@ const Reader = (() => {
   const measure = document.getElementById('measure');
   const hint = document.getElementById('rhint');
   const $t = document.getElementById('rtitle');
-  let items = [], pos = { i: 0, p: 0 }, cache = new Map(), G = null, flip = null, anim = 0, onClose = null, hintT = 0;
+  let items = [], pos = { i: 0, p: 0 }, cache = new Map(), G = null, flip = null, anim = 0, onClose = null, hintT = 0, tocLabel = '目錄';
   const FONTS = ['s', 'm', 'l', 'xl'];
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -143,7 +143,14 @@ const Reader = (() => {
     $t.textContent = it ? it.title : '';
     R.querySelector('[data-r="fav"]').innerHTML = it && it.fav ? IC.bookmarkf : IC.bookmark;
     R.querySelector('[data-r="fav"]').classList.toggle('on', !!(it && it.fav));
-    if (it && !it.read) { it.read = true; Native.setFlag(it.id, 'read', true); }
+    // 記住讀到哪一頁（紀錄、繼續要用）；看到最後一頁就算讀完
+    if (it) {
+      const n = (art(pos.i) || { n: 1 }).n;
+      const done = pos.p + step() >= n;
+      it.page = pos.p; it.pages = n; it.readAt = Date.now();
+      if (done) it.read = true;
+      Native.progress(it.id, pos.p, n, done);
+    }
     // 先排好下一篇和上一篇，翻過去時不會卡
     setTimeout(() => { if (!flip) { art(pos.i + 1); art(pos.i - 1); } }, 60);
   }
@@ -379,7 +386,7 @@ const Reader = (() => {
   });
 
   function toc() {
-    App.sheet('這一疊的內容', items.map((it, k) => `<button class="ir" data-k="${k}"><span class="tx">${k === pos.i ? '<b>' : ''}${k + 1}. ${esc(it.title)}${k === pos.i ? '</b>' : ''}<small>${esc(it.cat)} · ${esc(it.source)}</small></span></button>`).join(''), el => {
+    App.sheet(tocLabel, items.map((it, k) => `<button class="ir" data-k="${k}"><span class="tx">${k === pos.i ? '<b>' : ''}${k + 1}. ${esc(it.title)}${k === pos.i ? '</b>' : ''}<small>${esc(it.cat)} · ${esc(it.source)}${it.read ? ' · 讀過' : ''}</small></span></button>`).join(''), el => {
       const b = el.closest('[data-k]');
       if (!b) return false;
       pos = { i: +b.dataset.k, p: 0 };
@@ -404,19 +411,33 @@ const Reader = (() => {
   let rz = 0;
   addEventListener('resize', () => { if (R.hidden) return; clearTimeout(rz); rz = setTimeout(() => { if (!flip) repaginate(); }, 150); });
 
-  function open(list, i, closeCb) {
+  /** list：這一疊（同一本書的章節）；i：從第幾篇；page：從第幾頁（-1 = 接著上次讀到的地方）。 */
+  function open(list, i, page, closeCb, label) {
     items = list.slice();
     onClose = closeCb;
     R.hidden = false;
     R.dataset.font = App.cfg().font || 'm';
     R.classList.remove('chrome');
+    tocLabel = label || '目錄';
     geometry();
     cache.clear();
     pos = { i: Math.max(0, Math.min(i, items.length - 1)), p: 0 };
+    const it = items[pos.i];
+    if (page === -1 && it && it.pages > 0 && it.page > 0 && !it.read) {
+      // 字級或螢幕可能變了，照比例換算頁數
+      const n = art(pos.i).n;
+      let p = Math.min(n - 1, Math.round(it.page / it.pages * n));
+      if (G.two) p -= p % 2;
+      pos.p = Math.max(0, p);
+    } else if (page > 0) {
+      pos.p = Math.min(page, art(pos.i).n - 1);
+      if (G.two) pos.p -= pos.p % 2;
+    }
     render();
+    showHint((G.two ? '雙頁' : '單頁') + (pos.p > 0 ? `・接著第 ${pos.p + 1} 頁` : '・從右往左拉翻頁'));
     Native.readerOpen(true);
     Native.immersive(true);
-    if (!localStorage.getItem('tipFlip')) { localStorage.setItem('tipFlip', '1'); setTimeout(() => showHint('從右邊往左拉翻頁，點中間叫出選單'), 500); }
+    if (!localStorage.getItem('tipFlip')) { localStorage.setItem('tipFlip', '1'); setTimeout(() => showHint('點螢幕中間叫出選單'), 1600); }
   }
 
   function close() {

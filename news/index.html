@@ -5,18 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>新聞知識</title>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="shelf.css">
 <link rel="stylesheet" href="reader.css">
 </head>
 <body>
 <div id="app">
   <main id="views">
-    <section class="view" id="v-today"></section>
-    <section class="view" id="v-know" hidden></section>
-    <section class="view" id="v-fav" hidden></section>
+    <section class="view" id="v-shelf"></section>
+    <section class="view" id="v-updates" hidden></section>
+    <section class="view" id="v-history" hidden></section>
     <section class="view" id="v-set" hidden></section>
   </main>
   <nav id="tabbar"></nav>
 </div>
+<section id="book" hidden></section>
 <div id="reader" hidden>
   <div id="stage"></div>
   <div id="rbar" class="rbar">
@@ -36,6 +38,7 @@
 <script src="js/fold.js"></script>
 <script src="js/reader.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/books.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -16,6 +16,9 @@ const Native = (() => {
       list: (kind, days) => J(nb.list(kind, days || 7)) || [],
       item: id => J(nb.item(id)),
       setFlag: (id, col, on) => nb.setFlag(id, col, !!on),
+      progress: (id, p, n, done) => nb.progress(id, p | 0, n | 0, !!done),
+      clearHistory: id => nb.clearHistory(id || ''),
+      markAll: (ids, read) => nb.markAll(JSON.stringify(ids), !!read),
       deleteItem: id => nb.deleteItem(id),
       updating: () => nb.updating(),
       update: what => call('update', what || 'all'),
@@ -52,14 +55,14 @@ const Native = (() => {
     return {
       id: kind + i, kind, day, rank: i, cat: kind === 'wiki' ? ['科學', '歷史', '天文'][i % 3] : ['科技', '產經', '國際', '生活'][i % 4],
       source: kind === 'wiki' ? '維基百科' : (i % 2 ? '公視' : '中央社'), title: (kind === 'wiki' ? '知識卡示範條目 ' : '示範新聞標題，長度大概二十個字左右 ') + (i + 1),
-      url: 'https://example.com/', pub: Date.now() - i * 3600e3, full: i !== 3, fav: false, read: false, thumb: '',
+      url: 'https://example.com/', pub: Date.now() - i * 3600e3, full: i !== 3, fav: false, read: false, thumb: '', readAt: 0, page: 0, pages: 0, fetched: Date.now(),
       summary: ['第一點重點，用一句話說完。', '第二點重點，用一句話說完。', '第三點重點，用一句話說完。'], sumBy: 'lead',
       minutes: 3, blocks: i === 3 ? [{ t: 'p', x: '這篇只拿得到前言。' }] : blocks,
       license: kind === 'wiki' ? '內容取自中文維基百科，依 CC BY-SA 4.0 授權使用。' : '',
     };
   };
-  const db = LS.get('mockdb', null) || (() => { const a = []; for (let i = 0; i < 6; i++) a.push(mk(i, 'news')); for (let i = 0; i < 4; i++) a.push(mk(i, 'wiki')); return a; })();
-  const save = () => LS.set('mockdb', db);
+  const db = LS.get('mockdb2', null) || (() => { const a = []; for (let i = 0; i < 6; i++) a.push(mk(i, 'news')); for (let i = 0; i < 4; i++) a.push(mk(i, 'wiki')); return a; })();
+  const save = () => LS.set('mockdb2', db);
   let cfg = LS.get('mockcfg', { newsCats: ['科技', '產經', '國際', '生活'], keywords: [], blockWords: [], wikiTopics: ['科學', '歷史', '隨機'], wikiCustom: [],
     sources: { cna: true, pts: true, gnews: false }, newsCount: 10, wikiCount: 5, autoUpdate: true, notify: true, time: '07:00', wifiOnly: false,
     font: 'm', theme: 'auto', spread: 'auto', ai: true, model: 'gemini-3.8-flash', keepDays: 7, capMB: 50, textOnly: false, volumeKeys: true });
@@ -69,7 +72,11 @@ const Native = (() => {
     config: () => cfg,
     setConfig: c => { cfg = Object.assign({}, cfg, c); LS.set('mockcfg', cfg); },
     today: () => day,
-    list: kind => db.filter(a => kind === 'fav' ? a.fav : a.kind === kind).map(a => Object.assign({}, a, { blocks: undefined })),
+    list: kind => db.filter(a => kind === 'fav' ? a.fav : kind === 'history' ? a.readAt > 0 : kind === 'all' ? true : a.kind === kind)
+      .sort((x, y) => kind === 'history' ? y.readAt - x.readAt : 0).map(a => Object.assign({}, a, { blocks: undefined })),
+    progress: (id, p, n, done) => { const a = db.find(x => x.id === id); if (a) { a.page = p; a.pages = n; a.readAt = Date.now(); if (done) a.read = true; save(); } },
+    clearHistory: id => { for (const a of db) if (!id || a.id === id) a.readAt = 0; save(); },
+    markAll: (ids, read) => { for (const a of db) if (ids.includes(a.id)) { a.read = read; if (!read) a.page = 0; } save(); },
     item: id => db.find(a => a.id === id) || null,
     setFlag: (id, col, on) => { const a = db.find(x => x.id === id); if (a) { a[col] = on; save(); } },
     deleteItem: id => { const i = db.findIndex(x => x.id === id); if (i >= 0) db.splice(i, 1); save(); },
