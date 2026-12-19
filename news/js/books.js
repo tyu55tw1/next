@@ -7,6 +7,9 @@ const Books = (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const okSrc = s => /^img\/[0-9a-f]{6,40}\/\d+\.jpg$/.test(s || '');
 
+  function coverPins() { try { return JSON.parse(localStorage.getItem('coverPins') || '{}') || {}; } catch (e) { return {}; } }
+  function saveCoverPins(p) { try { localStorage.setItem('coverPins', JSON.stringify(p)); } catch (e) { } }
+
   const keyOf = it => (it.kind === 'wiki' ? 'w:' : 'n:') + (it.cat || '綜合');
 
   function srcNames(cfg) {
@@ -21,7 +24,13 @@ const Books = (() => {
     const b = { key, kind, name, items, followed };
     b.unread = items.filter(x => !x.read).length;
     b.lastDay = items.reduce((m, x) => x.day > m ? x.day : m, '');
-    const withImg = items.find(x => okSrc(x.thumb));
+    // 工廠改（12/19）：封面固定不變。第一次挑到的圖記在手機裡，只要那篇還在就一直用它；那篇過期被刪掉才換新的
+    const pins = coverPins();
+    let withImg = pins[key] ? items.find(x => x.thumb === pins[key] && okSrc(x.thumb)) : null;
+    if (!withImg) {
+      withImg = items.find(x => okSrc(x.thumb));
+      if (withImg) { pins[key] = withImg.thumb; saveCoverPins(pins); }
+    }
     const [c1, c2] = PAL[hash(key) % PAL.length];
     b.grad = `linear-gradient(150deg, ${c1}, ${c2})`;
     b.cv = withImg ? `url('${withImg.thumb}')` : b.grad;

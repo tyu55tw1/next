@@ -1,11 +1,11 @@
 {
- "ver": "87e66e1328b8",
+ "ver": "e84fb75f2d5f",
  "minShell": 3,
  "files": {
   "app.css": "deadf37bdd2ea9e7e054bff49a4f768bd34749a0394f6d803fd56023216ac001",
   "index.html": "df7e243cc75e2e7541919cf8fd0b6c729ac9c62985f38d989113e8a349b05043",
   "js/app.js": "1f70e3932cd99fd59882b22502daa99408b23911e383f480e29d46777a640d5d",
-  "js/books.js": "1fe668a7417de83a0087e57290e4f0bce2c595b8766730989f6117c0829caaa9",
+  "js/books.js": "c2270958ef965d614cacba951ce8a9a501a43854cf0e7937c83e6e7a3ba5b77c",
   "js/fold.js": "0de88fb03c6bec8a74a836b2b90a5500bfc8db47469c774b8109b3046de9c0b9",
   "js/icons.js": "eabb7ade86afbfaa81571d3223d61f33fb8363dc33e2a24bb8bb35e549ee450a",
   "js/native.js": "b66cf6194ac0c12358c41c8418516c010c627d0fab6482f4bbbe1d0cf4fcc7f9",
