@@ -2134,6 +2134,14 @@ async function geoFix(T) {
   } finally { G.busy = false; }
 }
 
+function webUpdRow() {   // 工廠加（12/19）：線上更新狀態，沒更新時看得出卡在哪
+  if (!(window.AndroidBridge && AndroidBridge.webUpdateInfo)) return "";
+  let w = {}; try { w = JSON.parse(AndroidBridge.webUpdateInfo()) || {}; } catch (e) { }
+  const t = ms => { if (!ms) return "還沒有"; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const v = `${w.ver ? "線上 " + w.ver.slice(0, 6) : "用安裝時的"}・檢查 ${t(w.checked)}${w.err ? "・失敗：" + w.err : ""}`;
+  return IOS.row({icon: IOS.ic("clock"), color: "gray", title: "畫面更新", value: esc(v)});
+}
+
 /* ===== 設定 ===== */
 function renderSettings() {   // iOS 分組清單：每個設定一組，說明放在組的下面
   const k = getKey(), I = IOS, ic = IOS.ic, tiles = load(K.tiles, "soft");
@@ -2164,7 +2172,7 @@ function renderSettings() {   // iOS 分組清單：每個設定一組，說明�
     I.group("資料和離線",
       I.row({icon: ic("trash"), color: "red", title: `<span class="ilink red">刪除全部行程</span>`, attrs: `data-act="clear-trips"`, chev: false}),
       "行程、打包清單、天氣都只存在這支手機；看過的地圖也會存起來（最多約 200MB），沒網路時一樣能看。刪掉 App 就會一起不見。") +
-    I.group("關於", I.row({icon: ic("info"), color: "gray", title: "版本", value: `行程規劃 ${VERSION}`}),
+    I.group("關於", I.row({icon: ic("info"), color: "gray", title: "版本", value: `行程規劃 ${VERSION}`}) + webUpdRow(),
       "地圖和地名資料 © OpenStreetMap 貢獻者（ODbL）· 地名查詢 Nominatim · 天氣 Open-Meteo · 班表 Transitous（transitous.org）· 匯率 Rates By Exchange Rate API（open.er-api.com）· 地圖程式 Leaflet");
 }
 async function testKey() {
