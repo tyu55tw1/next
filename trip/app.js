@@ -4,7 +4,7 @@
 // 地圖：Leaflet（放在 APK 裡）＋ CARTO／OpenStreetMap 圖磚；地名查座標用 Nominatim（一秒最多 1 次、有快取）。
 // 導航、訂房搜尋一律開 Google 地圖／訂房網站的網址，不用任何地圖 API。時間都是估計。
 "use strict";
-const VERSION = "2.2";
+const VERSION = "2.3";
 
 /* ===== 設定值 ===== */
 const K = {
@@ -28,14 +28,16 @@ const MAX_TRIPS = 30;
 const AI_PER_DAY = 40;
 // AI 模型：先用 gemini-3.8-flash（Flash 等級，地點、店名比 Lite 準），思考調到最少，回得快。
 // 忙線、下架或不支援某個參數就換下一個；Lite 最快但比較容易寫錯店名，放最後當備用。
-const AI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];   // 最後兩個 Lite 版比較不擠，當備用
+// 工廠改（12/19）：3.8-flash 不支援 minimal（每次都被 400 拒絕）、3.6-flash／flash-latest 免費版常塞車要白等 15 秒，
+// 改成：3.8-flash（思考 low）等 7 秒沒開始回就換 Lite（實測排 2 天約 4 秒）
+const AI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];   // 最後兩個 Lite 版比較不擠，當備用
 const AI_RETRY = [10, 20, 40];      // Gemini 忙線：自動再試 3 次，間隔秒數
-const AI_THINK = {"gemini-3.8-flash": {thinkingLevel: "minimal"}, "gemini-3.6-flash": {thinkingLevel: "minimal"}, "gemini-flash-latest": {thinkingLevel: "minimal"}};
+const AI_THINK = {"gemini-3.8-flash": {thinkingLevel: "low"}, "gemini-3.5-flash-lite": {thinkingLevel: "minimal"}, "gemini-3.1-flash-lite": {thinkingLevel: "minimal"}};
 const AI_ONE = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 const AI_GONE = new Set();   // 這次開 App 查過不存在（404）的模型，不再試
 let AI_LAST = "";            // 最後一次成功回答的模型（設定頁顯示）
 const AI_API = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`;
-const FIRST_MS = 15000;            // 前面的模型這麼久還沒開始回就換下一個
+const FIRST_MS = 7000;             // 前面的模型這麼久還沒開始回就換下一個
 const NOMI = "https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=zh-TW,zh,en";
 const GEO_GAP = 1100, GEO_MAX = 800, GEO_FAR = 10;   // Nominatim 一秒 1 次；查到的點離 AI 給的超過 10 公里就不用
 // 地圖圖磚：OpenStreetMap 官方圖磚，不用金鑰（CARTO 現在要金鑰了，不用）。
@@ -371,7 +373,7 @@ const SYSTEM = [
   "3. 吃飯的站（早餐、午餐、晚餐、點心、咖啡）一定寫具體店名，選在地知名、開很多年、你很確定還在營業的店，而且在前後景點附近、順路；why 寫招牌菜；alt 給 1 家附近的備選店名。不是吃飯的站 alt 留空字串。",
   "4. 門票、營業時間可能已經舊了：只寫一般情況，App 會提醒使用者出發前確認。景點和餐廳不要寫評分、幾顆星。",
   "5. 住宿：多天的行程先給住的區域（lodging 行），再給每一晚 2～3 家具體的住宿互相比較（hotel 行，飯店、民宿、旅館都可以）。只選你很確定存在、還在營業、口碑好的；Google 評分低於使用者要的最低分的不要推薦，不確定分數的也不要推薦。價格是全部同行的人住一晚的新台幣範圍（一般價格，不要假裝有即時房價）。有長輩或小孩時選適合的（有電梯、家庭房、好停車或近車站）。同一晚的幾家要有差別（例如便宜一點的、評分最高的、離隔天景點最近的），也要順路：離隔天第一站不要太遠。",
-  "6. 每天的站照時間順序，也要照地理位置順路排，不要來回跑；從每天出門時間開始，在回住宿時間前結束；早餐在早上、午餐 11:30～13:30、晚餐 17:30～19:30。一天 5～8 站（含三餐），不要排太滿。",
+  "6. 每天的站照時間順序，也要照地理位置順路排，不要來回跑；從每天出門時間開始，在回住宿時間前結束；排之前自己算每站幾點到：到的時候已經關門、或會超過回住宿時間的站不要排；早餐在早上、午餐 11:30～13:30、晚餐 17:30～19:30。一天 5～8 站（含三餐），不要排太滿。",
   "7. 每一站都給移動時間（從上一站過去，整數分鐘，一般狀況的估計）：transit_min＝搭大眾運輸（含走路、等車、轉乘）的分鐘，drive_min＝開車的分鐘（含找停車），walk＝距離很近、走路就到（大約 1 公里內）就寫 true。每天第 1 站：第 1 天從出發地（沒寫就從市中心或住宿區）過去，之後從前一晚住宿過去。交通是大眾運輸、而且不是走路就到的站，再給 ride：從上一個點到這站怎麼搭，照順序 1～3 段，每段 m 只能是 rail（火車、台鐵、JR、電車）、hsr（高鐵、新幹線）、metro（捷運、地鐵）、tram（輕軌、路面電車）、bus（市區公車）、coach（客運、高速巴士）、ferry（渡輪）、walk（轉乘走路）；line＝路線名稱（例如 台鐵 區間車、高鐵、捷運板南線、公車 紅3、東京Metro銀座線、JR山手線）；dir＝往哪個方向（終點站）；from／to＝上車、下車的站名（Google 地圖搜得到的正式站名）；min＝搭幾分鐘；every＝大約幾分鐘一班；from_lat、from_lng、to_lat、to_lng＝上下車站的座標（小數 4 位）。不確定公車號碼就不要編，line 寫「往○○的公車」。開車的行程不要 ride。",
   "8. 每一站都給 lat、lng（WGS84 十進位度數，小數 4 位）。stay_min 是建議停留分鐘（整數）。fee＝每人門票，吃飯的站是每人一餐大約多少（新台幣整數，免費寫 0）。open、close＝一般營業時間（例如 09:00、17:00；24 小時或沒有固定時間就空字串），closed＝固定公休日（例如 週一，沒有就空字串）。",
   "9. why 一句話 25 字以內。",
@@ -851,6 +853,32 @@ function hoursOf(T, s, di) {   // → {off, open, close, src} 或 null（不知�
   if (s.open && s.close) { const o = toMin(s.open), c = toMin(s.close); return {open: o, close: c <= o ? c + 1440 : c, src: "AI"}; }
   return null;
 }
+// 工廠改（12/19）：AI 排好、地圖位置對好後，到的時候已經關門（或那天公休）、或超過回住宿時間的站拿掉（航班不動）；
+// 拿掉的記在 d.dropped，那天最下面列出來，想去可以自己加回去。只在 AI 剛排完時跑，使用者自己加的站不會被拿掉。
+function pruneLate(T, only) {
+  const gone = [];
+  T.days.forEach((d, di) => {
+    if (only != null && di !== only) return;
+    for (let n = 0; n < 30; n++) {
+      const tm = dayTimes(T, di), end = toMin(d.end);
+      let bad = -1, why = "";
+      d.stops.some((s, i) => {
+        if (s.fl) return false;
+        const t = tm.list[i], h = hoursOf(T, s, di);
+        if (t.arr >= end || t.dep > end + 30) { bad = i; why = `超過 ${d.end}`; return true; }
+        if (h && h.off) { bad = i; why = "那天公休"; return true; }
+        if (h && t.arr >= h.close - 15) { bad = i; why = `到的時候已關門，${hhmm(h.close)} 關`; return true; }
+        return false;
+      });
+      if (bad < 0) break;
+      const [s] = d.stops.splice(bad, 1);
+      (d.dropped = d.dropped || []).push({name: s.name, why});
+      gone.push(s.name);
+      fixLegs(T, di);
+    }
+  });
+  return gone;
+}
 function hoursWarn(T, di, s, arr, dep) {   // 這站時間對不上營業時間就回一句提醒
   const h = hoursOf(T, s, di); if (!h) return "";
   if (h.off) return `這天（週${WEEK[new Date(addDays(T.date, di) + "T00:00:00").getDay()]}）公休`;
@@ -1001,13 +1029,14 @@ async function startPlan(again) {
   if (!T.days.some(d => d.stops.length)) { S.live.err = {msg: "AI 沒有排出任何一站，再試一次。"}; renderTrip(); return; }
   const cut = S.live.cut;
   finishTrip(T);
+  const gone0 = pruneLate(T); T.pruneNext = true;
   if (!T.title) T.title = `${f.dest.name}${f.days}日遊`;
   S.live = null; S.tab = "plan"; S.day = 0;
   save(K.draft, null);
   persist(T);
   if (S.view === "trip" && S.trip === T) { renderTrip(true); $("#trip-scroll").scrollTop = 0; }
   if (cut) toast(T.days.length < f.days ? `AI 只排出 ${T.days.length} 天，可以按「重新排整趟」再試一次` : "最後一天沒排完，可以重排那一天");
-  else toast("排好了！可以拖曳調整，也能重排某一天");
+  else toast(gone0.length ? `排好了！${gone0.length} 站到的時候會關門或太晚，沒排進去（列在那天最下面）` : "排好了！可以拖曳調整，也能重排某一天");
   geoFix(T);
 }
 
@@ -1055,7 +1084,9 @@ async function replanDay(di, wish) {
   old.stops.filter(s => s.fl).forEach(s => { if (s.fl.dir === "out") nd.stops.unshift(s); else nd.stops.push(s); });   // 航班留著
   nd.stops.forEach((s, j) => { s.leg.prev = j ? nd.stops[j - 1].id : "start"; });
   if (!nd.title) nd.title = old.title;
-  edited(`第 ${di + 1} 天重新排好了`, {fit: true});
+  fixLegs(T, di);
+  const gone1 = pruneLate(T, di); T.pruneNext = di;
+  edited(gone1.length ? `第 ${di + 1} 天重新排好了，${gone1.length} 站太晚沒排進去` : `第 ${di + 1} 天重新排好了`, {fit: true});
   $("#trip-scroll").scrollTop = 0;
   geoFix(T);
 }
@@ -1494,6 +1525,7 @@ function planHtml() {
   });
   h += `</div>`;
   if (!d.stops.length) h += `<div class="empty">這天還沒有站，可以加一站或讓 AI 重排。</div>`;
+  if (!live && d.dropped && d.dropped.length) h += `<div class="hnote" style="margin:4px 0 12px">🚫 時間來不及、沒排進去：${d.dropped.map(x => `${esc(x.name)}（${esc(x.why)}）`).join("、")}</div>`;
   const L = lodgeFor(T, di);
   if (L && L.hotel) {
     const n = hotelShown(T, di + 1).list.length, open = S.hcmp === di + 1;
@@ -2097,6 +2129,7 @@ async function geoFix(T) {
       if (S.trip === T && S.view === "trip" && !S.live) { drawMap(false); }
     }
     T.days.forEach((_, i) => fixLegs(T, i));
+    if (T.pruneNext != null) { const g = pruneLate(T, T.pruneNext === true ? null : T.pruneNext); delete T.pruneNext; if (g.length) toast(`地圖位置對好後，${g.length} 站到的時候會關門或太晚，已經拿掉（列在那天最下面）`); }
     if (S.trip === T) { persist(T); if (S.view === "trip" && !S.live && !D.on && (S.tab === "plan" || S.tab === "over")) { const sc = $("#trip-scroll"), y = sc ? sc.scrollTop : 0; renderTrip(); if (sc) sc.scrollTop = y; } }
   } finally { G.busy = false; }
 }
@@ -2117,7 +2150,7 @@ function renderSettings() {   // iOS 分組清單：每個設定一組，說明�
     I.group("AI 模型",
       I.row({icon: ic("spark"), color: "purple", title: "使用的模型", value: esc(AI_MODELS[0])}) +
       I.row({icon: ic("clock"), color: "gray", title: "剛剛回答的", value: AI_LAST ? esc(AI_LAST) : "這次還沒用過"}),
-      `思考調到最少：回得快，地點和店名也比最快的 Lite 版準。它忙線或不能用時，會自動改用 ${AI_MODELS.slice(1).join("、")}；全部都忙時，倒數後自動再試 ${AI_RETRY.length} 次（不多算 AI 次數）。`) +
+      `地點和店名比 Lite 版準；Google 那邊塞車、${FIRST_MS / 1000} 秒還沒開始回，就自動改用比較快的 ${AI_MODELS.slice(1).join("、")}（店名偶爾不準，出發前看一下地圖）；全部都忙時，倒數後自動再試 ${AI_RETRY.length} 次（不多算 AI 次數）。`) +
     (typeof homeAirCard === "function" ? homeAirCard() : "") +
     I.group("字體大小", `<div data-textsize></div>`, "整個 App 的字一起放大或縮小，會記住你的選擇。", "pad") +
     I.group("地圖樣式", seg(`<button class="${tiles === "soft" ? "on" : ""}" data-act="tiles" data-v="soft">柔和</button><button class="${tiles === "osm" ? "on" : ""}" data-act="tiles" data-v="osm">標準</button>`),
