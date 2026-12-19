@@ -235,13 +235,40 @@ const Detail = (() => {
   function holdSheet(code, after) {
     const i = S.holdings.findIndex(x => x.code === code), h = i >= 0 ? S.holdings[i] : null;
     const tw = isTw(code);
-    const card = U.sheet(`我的持股・${code} ${nameOf(code)}`, `
+    const nowPx = D.Q[code] ? D.Q[code].price : null;
+    // 工廠加（12/20）：已經有持股時，可以直接「買進一筆」（股數＋價格），自動加進去、重算平均成本
+    const buyHtml = h ? `<div class="gh" style="padding-top:0">買進一筆（加到現有的 ${int(h.shares)} 股）</div>
+      <div class="frow"><label>買了幾股</label><input class="inp" data-bsh inputmode="decimal" placeholder="${tw ? '例如 2' : '例如 1'}"></div>
+      ${tw ? '<div class="chips" style="padding:0 0 4px"><button class="chip" data-badd="1000">＋1 張</button><button class="chip" data-badd="100">＋100 股</button><button class="chip" data-badd="1">＋1 股</button><button class="chip" data-badd="0">清空</button></div>' : ''}
+      <div class="frow"><label>買進價格（每股${tw ? '，元' : '，美元'}）</label><input class="inp" data-bpx inputmode="decimal" value="${nowPx != null ? nowPx : ''}"></div>
+      <div class="note" data-bpv style="margin:4px 0 0"></div>
+      <button class="btn wide" data-buy style="margin-top:10px">加進去</button>
+      <div class="gh" style="margin-top:18px">或直接改總數</div>` : '';
+    const card = U.sheet(`我的持股・${code} ${nameOf(code)}`, `${buyHtml}
       <div class="frow"><label>${tw ? '股數（1 張＝1000 股）' : '股數'}</label><input class="inp" data-sh inputmode="decimal" value="${h ? h.shares : ''}" placeholder="${tw ? '例如 1000' : '例如 10'}"></div>
       ${tw ? '<div class="chips" style="padding:0 0 4px"><button class="chip" data-add="1000">＋1 張</button><button class="chip" data-add="100">＋100 股</button><button class="chip" data-add="0">清空</button></div>' : ''}
       <div class="frow"><label>平均成本（每股${tw ? '，元' : '，美元'}）</label><input class="inp" data-co inputmode="decimal" value="${h ? h.cost : ''}" placeholder="${D.Q[code] ? px(D.Q[code].price, code) : ''}"></div>
       <button class="btn wide" data-ok style="margin-top:12px">存起來</button>${h ? '<button class="btn wide gray" data-del style="margin-top:8px;color:var(--red)">拿掉這筆持股</button>' : ''}
       <div class="disc">只存在這支手機，不會送到任何地方。</div>`);
     card.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const e = card.querySelector('[data-sh]'); e.value = +b.dataset.add ? (U.num(e.value) || 0) + +b.dataset.add : ''; });
+    if (h) {
+      const bsh = card.querySelector('[data-bsh]'), bpx = card.querySelector('[data-bpx]'), pv = card.querySelector('[data-bpv]');
+      const calc = () => {
+        const b = U.num(bsh.value), p = U.num(bpx.value);
+        if (!b || b <= 0 || p === null || p <= 0) return null;
+        const n = h.shares + b;
+        return { n, cost: Math.round((h.shares * h.cost + b * p) / n * 10000) / 10000, b, p };
+      };
+      const show = () => { const r = calc(); pv.textContent = r ? `加進去後：${int(r.n)} 股，平均成本 ${px(h.cost, code)} → ${px(r.cost, code)}（這筆 ${tw ? '' : '$'}${int(r.b * r.p)}）` : '填股數和價格，這裡會先算給你看'; };
+      bsh.oninput = show; bpx.oninput = show; show();
+      card.querySelectorAll('[data-badd]').forEach(b => b.onclick = () => { bsh.value = +b.dataset.badd ? (U.num(bsh.value) || 0) + +b.dataset.badd : ''; show(); });
+      card.querySelector('[data-buy]').onclick = () => {
+        const r = calc();
+        if (!r) return U.toast('股數和價格都要填大於 0 的數字');
+        S.holdings[i] = Object.assign({}, h, { shares: r.n, cost: r.cost, name: nameOf(code) || h.name });
+        save('holdings'); U.closeSheet(); U.toast(`加好了：${int(r.n)} 股`); after && after(); App.refreshHold();
+      };
+    }
     card.querySelector('[data-ok]').onclick = () => {
       const sh = numIn(card, '[data-sh]'), co = numIn(card, '[data-co]');
       if (!sh || sh <= 0) return U.toast('股數要填大於 0 的數字');

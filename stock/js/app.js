@@ -250,8 +250,12 @@ const App = (() => {
       const inp = card.querySelector('[data-q]'), res = card.querySelector('[data-res]');
       const drawRes = () => {
         const q = inp.value.trim();
-        const list = q ? D.search(q) : S.watch.map(c => [c, qName(c)]);
-        res.innerHTML = `${q ? '' : '<div class="gh" style="padding-top:4px">自選股</div>'}<div class="grp">${list.map(([c, n]) => `<button class="ir" data-c="${esc(c)}"><span class="tx">${esc(c)}　${esc(n || '')}</span><i class="chev">${IC.chev}</i></button>`).join('')}</div>`;
+        const held = S.holdings.map(h => h.code);
+        const list = q ? D.search(q) : S.watch.filter(c => !held.includes(c)).map(c => [c, qName(c)]);
+        const btn = ([c, n]) => `<button class="ir" data-c="${esc(c)}"><span class="tx">${esc(c)}　${esc(n || '')}</span><i class="chev">${IC.chev}</i></button>`;
+        // 工廠加（12/20）：沒打字時，已經有的持股排最上面（點了可以「買進一筆」加進去）
+        res.innerHTML = q ? `<div class="grp">${list.map(btn).join('')}</div>`
+          : `${held.length ? `<div class="gh" style="padding-top:4px">我的持股（點了可以再買進一筆）</div><div class="grp">${S.holdings.map(h => btn([h.code, qName(h.code) || h.name])).join('')}</div>` : ''}${list.length ? `<div class="gh" style="padding-top:4px">自選股</div><div class="grp">${list.map(btn).join('')}</div>` : ''}`;
         res.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { U.closeSheet(); setTimeout(() => Detail.holdSheet(b.dataset.c, draw), 50); });
       };
       inp.oninput = drawRes; drawRes();
