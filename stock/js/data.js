@@ -56,7 +56,8 @@ const D = (() => {
   const IDX_TW = { t00: 'tse_t00.tw', o00: 'otc_o00.tw' };
   const exch = {};   // 代號 → tse / otc（查過一次就知道，下次只查那一邊）
   try { Object.assign(exch, JSON.parse(localStorage.getItem('exch') || '{}')); } catch (e) { /* 沒有就算了 */ }
-  const misKey = c => IDX_TW[c] || (exch[c] ? `${exch[c]}_${c.toLowerCase()}.tw` : `tse_${c.toLowerCase()}.tw|otc_${c.toLowerCase()}.tw`);
+  // 工廠改（12/20）：證交所代號要大寫（00406A 小寫查不到）
+  const misKey = c => IDX_TW[c] || (exch[c] ? `${exch[c]}_${c.toUpperCase()}.tw` : `tse_${c.toUpperCase()}.tw|otc_${c.toUpperCase()}.tw`);
   const splitLv = (p, v) => { const ps = String(p || '').split('_').filter(Boolean), vs = String(v || '').split('_'); return ps.map((x, i) => [num(x), num(vs[i])]).filter(x => x[0] !== null).slice(0, 5); };
   function parseMis(arr) {
     const out = {};

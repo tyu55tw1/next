@@ -1,12 +1,12 @@
 {
- "ver": "db0c847b06a3",
+ "ver": "95c74081c7a6",
  "minShell": 1,
  "files": {
   "app.css": "1bf06b4dedc64f48a1995ae565377c15bf4ff035b34318904d45256a76c88ad1",
   "index.html": "a801b47c7c1dcec134dd9c5018d30133279133f9f3e7a423e505af9778961fef",
   "js/app.js": "6bf69e107cacd3bc5448e49cc5d5305efb22eb3f5a92a871d89befe5976a4f40",
   "js/chart.js": "debc5bf85e1ff622f6e2c355d2a5f6d02893bd5b8b79754ad0a06deaa42aeeb8",
-  "js/data.js": "8f87fe48f2ce0ee0d9270b77908d20a1f47d1b366d0e2d9be9bfcc05b6d87d58",
+  "js/data.js": "2507e89d6bb8b7147e29e75421747af1e6c287e708ef8361517dcc615e09b8c1",
   "js/detail.js": "e4737b3954030da7ef29bc7475ae014b11556e2808890e63ee01c9b6a4c44879",
   "js/icons.js": "e07e6638e2cea6a45cf78845fecffac2acf8ae93d3328e267df233501219db37",
   "js/live.js": "a6eb5aebf6da3cb9dffa1e844d810bcde68cac99ce5fe81c42d1bb88bafe5a78",
