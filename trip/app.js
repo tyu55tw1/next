@@ -4,7 +4,7 @@
 // 地圖：Leaflet（放在 APK 裡）＋ CARTO／OpenStreetMap 圖磚；地名查座標用 Nominatim（一秒最多 1 次、有快取）。
 // 導航、訂房搜尋一律開 Google 地圖／訂房網站的網址，不用任何地圖 API。時間都是估計。
 "use strict";
-const VERSION = "2.5";
+const VERSION = "2.6";
 
 /* ===== 設定值 ===== */
 const K = {
@@ -30,7 +30,7 @@ const AI_PER_DAY = 40;
 // 忙線、下架或不支援某個參數就換下一個；Lite 最快但比較容易寫錯店名，放最後當備用。
 // 工廠改（12/19）：3.8-flash 不支援 minimal（每次都被 400 拒絕）、3.6-flash／flash-latest 免費版常塞車要白等 15 秒，
 // 12/19 使用者：不想等，直接用 Lite（實測排 2 天約 4 秒）；Lite 都忙才用 3.8-flash（思考 low）
-const AI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];   // 12/19 拿掉 3.8-flash：放最後沒有逾時，Lite 都忙時會卡在它很久（實測塞車時 30 秒以上沒回）
+const AI_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"];   /* 12/19 實測：3.1 排 2 天 4 次都完整、約 5 秒；3.5 約一半回到一半就斷 */   // 12/19 拿掉 3.8-flash：放最後沒有逾時，Lite 都忙時會卡在它很久（實測塞車時 30 秒以上沒回）
 const AI_RETRY = [10, 20, 40];      // Gemini 忙線：自動再試 3 次，間隔秒數
 const AI_THINK = {"gemini-3.8-flash": {thinkingLevel: "low"}, "gemini-3.5-flash-lite": {thinkingLevel: "minimal"}, "gemini-3.1-flash-lite": {thinkingLevel: "minimal"}};
 const AI_ONE = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
@@ -530,7 +530,7 @@ async function aiPass(key, system, prompt, take, signal, maxTok) {   // 把模�
       sse.end();
       if (line.trim()) parseLine(line).forEach(o => { if (take(o)) got++; });
       if (!got && text.trim()) allObjects(text).forEach(o => { if (take(o)) got++; });
-      if (got) { AI_LAST = m; P.ok = {fin: r.status === -1 ? "CUT" : sse.fin, text}; return P; }
+      if (got) { AI_LAST = m; P.ok = {fin: r.status === -1 || !sse.fin ? "CUT" : sse.fin, text}   /* 工廠改（12/19）：Lite 常回到一半就斷、連結束原因都沒給，當成斷掉，接著補 */; return P; }
       fail(m, sse.fin === "MAX_TOKENS" ? "long" : text.trim() ? "format" : "busy", sse.fin === "MAX_TOKENS" ? "MAX_TOKENS" : text.trim() ? "格式不對" : "回了空白");
     } catch (e) {
       if (slow && !(signal && signal.aborted) && !got) { fail(m, "busy", `超過 ${FIRST_MS / 1000} 秒沒回應`); continue; }
@@ -950,7 +950,7 @@ function undoEdit() {
 /* ===== 開始排行程 ===== */
 function planGap(T, want, fin) {   // 還沒排完的第一天（0 起算）；都排好了回 -1
   const cut = fin === "CUT" || fin === "MAX_TOKENS";
-  for (let i = 0; i < want; i++) if (!T.days[i] || !T.days[i].stops.length) return cut && i > 0 && T.days[i - 1].stops.length < 4 ? i - 1 : i;   // 斷在半天：那天也接著補
+  for (let i = 0; i < want; i++) if (!T.days[i] || !T.days[i].stops.length) return cut && i > 0 && (T.days[i - 1].stops.length < 5 || !T.days[i - 1].stops.some(s => s.type === "晚餐")) ? i - 1 : i;   // 斷在半天：那天也接著補
   const last = T.days[want - 1];
   if (cut) {   // 斷在最後一天：那天站太少，或該有的總覽、吃住、打包都還沒出來
     if (last.stops.length < 3 || T.costs == null || !T.pack.length || (want > 1 && !(T.hotels || []).length)) return want - 1;
