@@ -82,6 +82,8 @@ const Books = (() => {
         ? '從維基百科的典範條目和優良條目裡隨機挑，每天幾篇，內容比較完整。'
         : `中文維基百科「${name}」主題的條目，優先挑典範條目和優良條目。內容依 CC BY-SA 4.0 授權。`;
       b.tags = ['維基百科', 'CC BY-SA 4.0', '台灣正體'];
+      b.name = '知識・' + name;   // 工廠改（12/20）：跟新聞的同名書（科技）分得出來
+      b.sub = '維基百科';
     } else if (kind === 'kw') {
       b.sub = '關鍵字';
       b.author = sources;
@@ -184,7 +186,8 @@ const Books = (() => {
     out.push(...booksForDay(cfg, D.list, D.latest, true));
     const favs = Native.list('fav');
     if (favs.length) out.push(make('fav', 'fav', '收藏', favs, cfg, true));
-    return order(out);
+    // 工廠改（12/20）：空的書（還沒有內容的知識主題、即時）先不放上書櫃，有內容才出現；大整理永遠在
+    return order(out.filter(b => b.kind === 'digest' || b.items.length));
   }
 
   /** 固定的（拖曳排過的）優先，再來常看的，最後照預設。大整理、即時永遠在最前面。 */

@@ -125,7 +125,11 @@ const App = (() => {
     if (bs.length <= 1 && !bs.some(b => b.items.length)) {
       h += `<div class="empty"><i>${IC.shelf}</i>書櫃是空的。<br>到「設定」選想看的新聞類別和知識主題。<br><button class="btn" data-act="refresh">現在抓一次</button></div>`;
     } else {
-      h += '<div class="shelf" id="shelfgrid">' + bs.map(b => `<button class="bk ${b.fixed ? 'fixed' : ''}" data-book="${esc(b.key)}">${Books.coverHtml(b)}<span class="cap">${esc(capOf(b))}</span></button>`).join('') + '</div>';
+      // 工廠改（12/20）：分兩區——新聞在上、知識在下
+      const bkHtml = b => `<button class="bk ${b.fixed ? 'fixed' : ''}" data-book="${esc(b.key)}">${Books.coverHtml(b)}<span class="cap">${esc(capOf(b))}</span></button>`;
+      const wk = bs.filter(b => b.kind === 'wiki'), nw = bs.filter(b => b.kind !== 'wiki');
+      h += '<div class="shelf" id="shelfgrid">' + nw.map(bkHtml).join('') + '</div>';
+      if (wk.length) h += '<div class="gh" style="padding-left:2px">知識</div><div class="shelf" id="shelfgrid2">' + wk.map(bkHtml).join('') + '</div>';
       h += '<div class="gf" style="text-align:center;padding-bottom:10px">常看的會自動往前排；長按一本可以拖曳固定位置。昨天以前的在「舊聞櫃」。</div>';
     }
     $('#v-shelf').innerHTML = h + '</div>';
@@ -630,7 +634,7 @@ const App = (() => {
   // ---------- 第 4 項：書櫃長按拖曳固定順序 ----------
   let drag = null, dragJustEnded = false;
   document.addEventListener('pointerdown', e => {
-    const bk = e.target.closest('#shelfgrid .bk:not(.fixed)');
+    const bk = e.target.closest('.shelf .bk:not(.fixed)');
     if (!bk || drag) return;
     const t = setTimeout(() => {
       drag = { el: bk, id: e.pointerId, x0: e.clientX, y0: e.clientY };
@@ -652,10 +656,10 @@ const App = (() => {
     drag.el.style.transform = `translate(${e.clientX - drag.x0}px, ${e.clientY - drag.y0}px) scale(1.06)`;
     drag.el.style.pointerEvents = 'none';
     const over = document.elementFromPoint(e.clientX, e.clientY);
-    const tgt = over && over.closest('#shelfgrid .bk:not(.fixed)');
+    const tgt = over && over.closest('.shelf .bk:not(.fixed)');
     drag.el.style.pointerEvents = '';
-    if (tgt && tgt !== drag.el) {
-      const grid = $('#shelfgrid'), kids = [...grid.children];
+    if (tgt && tgt !== drag.el && tgt.parentElement === drag.el.parentElement) {   // 只能在同一區裡拖
+      const grid = drag.el.parentElement, kids = [...grid.children];
       const a = kids.indexOf(drag.el), b = kids.indexOf(tgt);
       const r0 = drag.el.getBoundingClientRect();
       if (a < b) grid.insertBefore(drag.el, tgt.nextSibling); else grid.insertBefore(drag.el, tgt);
@@ -668,7 +672,7 @@ const App = (() => {
     if (!drag) return;
     drag.el.classList.remove('dragging');
     drag.el.style.transform = '';
-    const keys = [...$('#shelfgrid').querySelectorAll('.bk:not(.fixed)')].map(x => x.dataset.book);
+    const keys = [...document.querySelectorAll('#shelfgrid .bk:not(.fixed), #shelfgrid2 .bk:not(.fixed)')].map(x => x.dataset.book);
     Books.setPins(keys);
     drag = null;
     dragJustEnded = true;
