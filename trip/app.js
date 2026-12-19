@@ -4,7 +4,7 @@
 // 地圖：Leaflet（放在 APK 裡）＋ CARTO／OpenStreetMap 圖磚；地名查座標用 Nominatim（一秒最多 1 次、有快取）。
 // 導航、訂房搜尋一律開 Google 地圖／訂房網站的網址，不用任何地圖 API。時間都是估計。
 "use strict";
-const VERSION = "2.4";
+const VERSION = "2.5";
 
 /* ===== 設定值 ===== */
 const K = {
@@ -30,14 +30,14 @@ const AI_PER_DAY = 40;
 // 忙線、下架或不支援某個參數就換下一個；Lite 最快但比較容易寫錯店名，放最後當備用。
 // 工廠改（12/19）：3.8-flash 不支援 minimal（每次都被 400 拒絕）、3.6-flash／flash-latest 免費版常塞車要白等 15 秒，
 // 12/19 使用者：不想等，直接用 Lite（實測排 2 天約 4 秒）；Lite 都忙才用 3.8-flash（思考 low）
-const AI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"];   // Lite 先用；最後的 3.8-flash 比較準但常塞車，當備用
+const AI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];   // 12/19 拿掉 3.8-flash：放最後沒有逾時，Lite 都忙時會卡在它很久（實測塞車時 30 秒以上沒回）
 const AI_RETRY = [10, 20, 40];      // Gemini 忙線：自動再試 3 次，間隔秒數
 const AI_THINK = {"gemini-3.8-flash": {thinkingLevel: "low"}, "gemini-3.5-flash-lite": {thinkingLevel: "minimal"}, "gemini-3.1-flash-lite": {thinkingLevel: "minimal"}};
 const AI_ONE = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 const AI_GONE = new Set();   // 這次開 App 查過不存在（404）的模型，不再試
 let AI_LAST = "";            // 最後一次成功回答的模型（設定頁顯示）
 const AI_API = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`;
-const FIRST_MS = 7000;             // 前面的模型這麼久還沒開始回就換下一個
+const FIRST_MS = 6000;             // 前面的模型這麼久還沒開始回就換下一個
 const NOMI = "https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=zh-TW,zh,en";
 const GEO_GAP = 1100, GEO_MAX = 800, GEO_FAR = 10;   // Nominatim 一秒 1 次；查到的點離 AI 給的超過 10 公里就不用
 // 地圖圖磚：OpenStreetMap 官方圖磚，不用金鑰（CARTO 現在要金鑰了，不用）。
@@ -990,7 +990,7 @@ async function startPlan(again) {
   const ac = new AbortController(); S.abort = ac;
   if (f.dateMode === "date" && f.date && hasPos(f.dest) && navigator.onLine) {   // 出發前 16 天內：先看天氣，下雨的日子請 AI 多排室內
     try {
-      const list = await Promise.race([wxGet(f.dest, f.date, f.days), sleep(6000).then(() => null)]);
+      const list = await Promise.race([wxGet(f.dest, f.date, f.days), sleep(2500).then(() => null)]);   // 工廠改（12/19）：6 秒→2.5 秒，天氣慢就先排，不要讓人等
       if (list) { T.wx = {at: Date.now(), date: f.date, list}; f.wxText = wxPrompt(list, f.date, f.days); }
     } catch (e) { /* 查不到天氣就照常排 */ }
   }
