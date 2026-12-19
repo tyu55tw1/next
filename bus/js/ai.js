@@ -5,8 +5,10 @@
  */
 // 預設 3.8 Flash＋少想一點（thinkingLevel low）：比完整思考快很多，查資料、算時間又比 Flash-Lite 少出錯。
 // 用不了（被停用、到上限）才換下一個。
-const AI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash'];
-const AI_MODEL_NAMES = { 'gemini-3.8-flash': '3.8 Flash（建議：快又準）', 'gemini-3.5-flash-lite': '3.5 Flash-Lite（最快，較常出錯）', 'gemini-3.6-flash': '3.6 Flash（備用）' };
+// 工廠改（12/19）：免費版 Flash 常塞車（實測 30～40 秒以上），Lite 不到 1 秒 → 預設改 3.1 Flash-Lite；設定裡還是可以換回 3.8 Flash
+const AI_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+const AI_MODEL_NAMES = { 'gemini-3.1-flash-lite': '3.1 Flash-Lite（建議：最快）', 'gemini-3.5-flash-lite': '3.5 Flash-Lite（備用）', 'gemini-3.8-flash': '3.8 Flash（比較準，但常要等很久）' };
+(function () { try { if (!LS.get('mLite1219', false)) { if (Cfg.get().model === 'gemini-3.8-flash') Cfg.set({ model: AI_MODELS[0] }); LS.set('mLite1219', true); } } catch (e) { } })();   // 舊預設 3.8 的換成 Lite（只換一次，之後照使用者選的）
 const AI_THINK = m => /flash$/.test(m);   // Flash 才設定思考程度；Lite 本來就很少想
 const AI_TOOLS = [{
   functionDeclarations: [

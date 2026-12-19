@@ -1,11 +1,11 @@
 {
- "ver": "00264f34483b",
+ "ver": "9e381a66ef4b",
  "minShell": 12,
  "files": {
   "app.css": "44aa69872ddb457ef85d543e27dffdf09f1e22bd7e73195b435209de0b4eb6ac",
-  "app.js": "b2b6d32b13707972ce790395e420ddad83595c4070c25159b9b39e62df6f92de",
+  "app.js": "83156b3d45b6efe3db9a8dbe6470a9cf7b04cb3d1016f816be95637ad6ed1618",
   "data.js": "6831aa2fc2954c7f45da62a32ec759f1d80187ab72760055a29e705ebefdd84b",
-  "index.html": "fb61c5351aefe0e2ae16525ac8488a3170a2d6da530c131027d673e05d559dec",
+  "index.html": "2c6fe6b1aad0e5f8eec9ca32894b596c38220da7099c8b73700a6052dc94689b",
   "ios.css": "7640ddcde7a8372c72e4c21d53464934f90c1b718c21ae91a4d561634af4665d",
   "ios.js": "e8beb85caf1aa62ad822f36d89cc9e215d08a0deab35ce1feaaa6f78503002cf",
   "look.css": "dd6a7d90cc6ee52d68348d9001613a17c8cd81ea3bbc04a301c56cbacf7f09b0",
@@ -20,6 +20,7 @@
   "vendor/leaflet/images/marker-shadow.png": "264f5c640339f042dd729062cfc04c17f8ea0f29882b538e3848ed8f10edb4da",
   "vendor/leaflet/leaflet.css": "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6",
   "vendor/leaflet/leaflet.js": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
-  "vendor/leaflet/LICENSE": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb"
+  "vendor/leaflet/LICENSE": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb",
+  "webupd.js": "80256e09c1506b0185fa3a4d431b6d9e426ef393419ea1ecbe36981a25e787df"
  }
 }

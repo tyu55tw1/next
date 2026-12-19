@@ -4,7 +4,7 @@
 // 地圖：Leaflet（放在 APK 裡）＋ CARTO／OpenStreetMap 圖磚；地名查座標用 Nominatim（一秒最多 1 次、有快取）。
 // 導航、訂房搜尋一律開 Google 地圖／訂房網站的網址，不用任何地圖 API。時間都是估計。
 "use strict";
-const VERSION = "2.6";
+const VERSION = "2.7";
 
 /* ===== 設定值 ===== */
 const K = {
@@ -2134,13 +2134,7 @@ async function geoFix(T) {
   } finally { G.busy = false; }
 }
 
-function webUpdRow() {   // 工廠加（12/19）：線上更新狀態，沒更新時看得出卡在哪
-  if (!(window.AndroidBridge && AndroidBridge.webUpdateInfo)) return "";
-  let w = {}; try { w = JSON.parse(AndroidBridge.webUpdateInfo()) || {}; } catch (e) { }
-  const t = ms => { if (!ms) return "還沒有"; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const v = `${w.ver ? "線上 " + w.ver.slice(0, 6) : "用安裝時的"}・檢查 ${t(w.checked)}${w.err ? "・失敗：" + w.err : ""}`;
-  return IOS.row({icon: IOS.ic("clock"), color: "gray", title: "畫面更新", value: esc(v)});
-}
+function webUpdRow() { return window.webUpdHTML ? webUpdHTML() : ""; }   // 工廠加（12/19）：畫面更新狀態＋立即更新（webupd.js）
 
 /* ===== 設定 ===== */
 function renderSettings() {   // iOS 分組清單：每個設定一組，說明放在組的下面

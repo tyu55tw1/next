@@ -1272,7 +1272,7 @@
           `資料（設定、記帳、繳費、自選股、持股…）也存一份在你的電腦${CLOUD.at() ? `（最後同步 ${(d => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`)(new Date(CLOUD.at()))}）` : "（還沒同步，連上電腦後會自動送）"}，手機上的不見了會自動拿回來。`}</div>
         <button class="setrow press" data-k="diag"><span class="w"><b>連線診斷</b><span>檢查各資料來源連不連得到</span></span>${v("")}</button>
         <div class="cap">${PH ? `版本 生活助手新版 ${esc(PH.shellVer() || "1.0")}（測試版）・畫面 ${esc(PH.PV)}・照電腦版 ${esc(APP_VER)}` :
-          `版本 ${esc(APP_VER)}・${esc(M.version || "")}`}</div>`;
+          `版本 ${esc(APP_VER)}・${esc(M.version || "")}`}</div>${window.webUpdHTML ? webUpdHTML() : ""}`;
       if (PH) bindPhoneSettings(body, draw);
       if (window.NEXT) NEXT.bindSettings(body, draw);
       iosRows(body);

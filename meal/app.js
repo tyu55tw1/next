@@ -4,7 +4,7 @@
 // 問幾個問題（什麼時候吃、幾個人、預算、過敏、電器）→ 從內建食譜排出一週菜單 → 每道有份數、食材、步驟、購物清單。
 // AI（選用）：用使用者自己的 Gemini 免費金鑰，只存在手機上；在 App 裡走原生連線（避開 CORS），429 會倒數。
 
-const VERSION = "1.6";
+const VERSION = "1.7";
 const STORE = "mt_v1", KEY_STORE = "mt_key";
 const DAYS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
 const DAY_SHORT = ["一", "二", "三", "四", "五", "六", "日"];
@@ -18,8 +18,9 @@ const WHEN = [
   {id: "dinner", emoji: "🌙", name: "只吃晚餐", sub: "每天晚餐", days: [0, 1, 2, 3, 4, 5, 6], meals: ["D"]},
   {id: "all", emoji: "🗓️", name: "全部", sub: "每天午餐和晚餐", days: [0, 1, 2, 3, 4, 5, 6], meals: ["L", "D"]},
 ];
-const AI_MODELS = ["gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-3.5-flash-lite"];
-const AI_THINK = {"gemini-3.5-flash": {thinkingLevel: "minimal"}};
+// 工廠改（12/19）：3.5 Flash 實測 10～14 秒，Lite 不到 1 秒 → 先用 Lite
+const AI_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash-lite"];
+const AI_THINK = {"gemini-3.1-flash-lite": {thinkingLevel: "minimal"}};
 const AI_PER_DAY = 20;
 
 const $ = s => document.querySelector(s);
@@ -500,7 +501,7 @@ function settingsHTML() {
       <div class="acts"><button class="btn press" data-act="keysave">儲存並測試</button>${k ? `<button class="btn sec press" data-act="keydel">刪除金鑰</button>` : ""}</div></div>`,
       `在食譜頁按「AI 想一道新的」會用 Gemini 照你的電器、忌口和預算想一道菜。需要你自己的 Gemini 免費金鑰（到 Google AI Studio 申請），金鑰只存在這支手機裡。一天最多 ${AI_PER_DAY} 次。`)}
     ${I.group("資料", I.row({icon: I.ic("trash"), color: "red", title: `<span class="ilink red">清除所有資料</span>`, attrs: 'data-act="reset"', chev: false, cls: "press"}) +
-      I.row({icon: I.ic("info"), color: "gray", title: "版本", value: "v" + VERSION}), "價格和營養都是粗估。")}
+      I.row({icon: I.ic("info"), color: "gray", title: "版本", value: "v" + VERSION}) + (window.webUpdHTML ? webUpdHTML() : ""), "價格和營養都是粗估。")}
     </main>`;
 }
 

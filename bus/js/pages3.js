@@ -180,7 +180,7 @@ function openSettings() {
         irow({ icon: 'gauge', color: 'teal', title: 'TDX 這一分鐘用了', value: `${b.used || 0} / ${b.limit || 5} 次${b.wait ? `，要等 ${b.wait} 秒` : ''}`, chev: false }) +
         irow({ icon: 'gauge', color: 'indigo', title: '台鐵開放資料（24 小時）', value: (() => { const o = Native.openQuota()['ods.railway.gov.tw'] || {}; return `${o.used || 0} / ${o.limit || 40} 次`; })(), chev: false }) +
         (NB ? irow({ icon: 'spark', color: 'orange', title: '示範模式', value: iswitch(isDemo(), isDemo() ? 'demoOff' : 'demoOn', '', '示範模式'), chev: false }) : '') +
-        irow({ icon: 'info', color: 'gray', title: '版本', value: `公車新版 ${esc(NB ? NB.ver() : 'web')}`, chev: false }) +
+        irow({ icon: 'info', color: 'gray', title: '版本', value: `公車新版 ${esc(NB ? NB.ver() : 'web')}`, chev: false }) + (window.webUpdHTML ? webUpdHTML() : '') +
         irow({ icon: 'doc', color: 'gray', title: '資料來源', sub: '交通部 TDX 運輸資料流通服務、臺鐵開放資料平台、中央氣象署開放資料、OpenStreetMap', chev: false }));
       pg.body.innerHTML = h;
       fillIcons(pg.body);

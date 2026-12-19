@@ -270,7 +270,7 @@
   const GEM = "https://generativelanguage.googleapis.com/v1beta/";
   const GEM_HDR = {"Content-Type": "application/json", "x-goog-api-key": "{{KEY:gemini}}"};
   async function gemModel() {
-    return cached("gem:model", 3 * 86400, async () => {
+    return cached("gem:model:lite", 3 * 86400, async () => {   // 工廠改（12/19）：換快取名稱，舊的存了 3.8 Flash
       let names = [];
       try {
         const r = await http(GEM + "models?pageSize=200", {headers: GEM_HDR, timeout: 20000});
@@ -279,7 +279,9 @@
       } catch (e) { if (e instanceof PhoneError && /金鑰/.test(e.message)) throw e; }
       const ok = names.filter(n => /^gemini-[\d.]+-flash(-lite)?(-latest|-\d+)?$/.test(n));
       const ver = n => parseFloat((/gemini-([\d.]+)/.exec(n) || [0, 0])[1]);
-      ok.sort((a, b) => ver(b) - ver(a) || (/lite/.test(a) ? 1 : 0) - (/lite/.test(b) ? 1 : 0));
+      // 工廠改（12/19）：免費版 Flash 常塞車（實測 40 秒以上沒回），先用 Lite（3.1 Flash-Lite 實測最快最穩）
+      if (names.includes("gemini-3.1-flash-lite")) return "gemini-3.1-flash-lite";
+      ok.sort((a, b) => (/lite/.test(b) ? 1 : 0) - (/lite/.test(a) ? 1 : 0) || ver(b) - ver(a));
       return ok[0] || (names.includes("gemini-flash-latest") ? "gemini-flash-latest" : "gemini-2.5-flash");
     }, {persist: true});
   }

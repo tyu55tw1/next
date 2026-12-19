@@ -15,7 +15,7 @@ const STOP_STATUS = { 1: '未發車', 2: '不停靠', 3: '末班已過', 4: '今
 const q = s => encodeURIComponent(s).replace(/'/g, '%27');
 
 const Cfg = {
-  get() { return Object.assign({ cities: ['Tainan'], theme: 'auto', walk: 5, model: 'gemini-3.8-flash', threshold: 5, autoUpdate: true }, LS.get('cfg', {})); },
+  get() { return Object.assign({ cities: ['Tainan'], theme: 'auto', walk: 5, model: 'gemini-3.1-flash-lite', threshold: 5, autoUpdate: true }, LS.get('cfg', {})); },
   set(p) { LS.set('cfg', Object.assign(Cfg.get(), p)); }
 };
 
