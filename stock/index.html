@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>看股票</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <div id="left">
+    <main id="views">
+      <section class="view" id="v-watch"></section>
+      <section class="view" id="v-market" hidden></section>
+      <section class="view" id="v-hold" hidden></section>
+      <section class="view" id="v-cal" hidden></section>
+      <section class="view" id="v-more" hidden></section>
+    </main>
+    <nav id="tabbar"></nav>
+  </div>
+  <div id="right"><div class="emptyright">點左邊任何一支，這裡顯示走勢、籌碼、新聞和筆記</div></div>
+</div>
+<div id="sheet" hidden><div class="sheet-bg"></div><div class="sheet-card"></div></div>
+<div id="toast"></div>
+<script src="js/icons.js"></script>
+<script src="js/native.js"></script>
+<script>if (!window.NB) document.write('<script src="js/mock.js"><\/script>');</script>
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/live.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/more.js"></script>
+<script src="js/webupd.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
