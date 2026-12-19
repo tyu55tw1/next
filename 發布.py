@@ -11,7 +11,7 @@ APPS = {  # 代號: (專案資料夾, 預設 minShell＝目前畫面需要的最
     "life": ("LifeNext", 6),
     "meal": ("MealTable", 6),
     "trip": ("TripNext", 12),
-    "news": ("NewsKnowledge", 3),  # 12/19 新聞知識：1.2 書櫃版畫面用到新橋接（progress、markAll、clearHistory）
+    "news": ("NewsKnowledge", 5),  # 12/19 晚 新聞知識 2.0（Duet 第2版）：畫面用到很多新橋接，要 2.0 外殼
 }
 
 args = [a for a in sys.argv[1:]]

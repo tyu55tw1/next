@@ -8,13 +8,15 @@ const Reader = (() => {
   const measure = document.getElementById('measure');
   const hint = document.getElementById('rhint');
   const $t = document.getElementById('rtitle');
-  let items = [], pos = { i: 0, p: 0 }, cache = new Map(), G = null, flip = null, anim = 0, onClose = null, hintT = 0, tocLabel = '目錄';
+  let items = [], pos = { i: 0, p: 0 }, cache = new Map(), G = null, flip = null, anim = 0, onClose = null, hintT = 0, tocLabel = '目錄', onShown = null;
+  // 第2版：只存標題的那種點開時自動抓全文、名詞查過一次就記住
+  const tried = new Set(), termAsked = new Set(), shown = new Set();
   const FONTS = ['s', 'm', 'l', 'xl'];
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeSrc = s => /^img\/[0-9a-f]{6,40}\/\d+\.jpg$/.test(s || '') ? s : '';
 
-  for (const b of R.querySelectorAll('.rb')) b.innerHTML = { close: IC.close, toc: IC.list, font: IC.font, fav: IC.bookmark }[b.dataset.r];
+  for (const b of R.querySelectorAll('.rb')) b.innerHTML = { close: IC.close, toc: IC.list, font: IC.font, fav: IC.bookmark, tts: IC.speaker, more: IC.more }[b.dataset.r];
 
   // ---------- 尺寸 ----------
   function geometry() {
@@ -42,8 +44,31 @@ const Reader = (() => {
     return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
 
+  /** 第 24 項：文章裡查得到維基的名詞變成可以點的字（每個名詞標前兩次）。文字先跳脫才加標記。 */
+  function markTerms(html, terms, used) {
+    if (!terms) return html;
+    const keys = Object.keys(terms).filter(k => k.length >= 2).sort((x, y) => y.length - x.length);
+    if (!keys.length) return html;
+    const marks = [];
+    for (const k of keys) {
+      const ek = esc(k);
+      if ((used[k] || 0) >= 2) continue;
+      let at = 0, idx;
+      while ((used[k] || 0) < 2 && (idx = html.indexOf(ek, at)) >= 0) {
+        // 先換成記號：短的名詞就不會標進已經標過的長名詞裡面
+        const tok = '\u0001' + marks.length + '\u0002';
+        marks.push(`<span class="term" data-term="${esc(terms[k])}">${ek}</span>`);
+        html = html.slice(0, idx) + tok + html.slice(idx + ek.length);
+        at = idx + tok.length;
+        used[k] = (used[k] || 0) + 1;
+      }
+    }
+    return html.replace(/\u0001(\d+)\u0002/g, (_, n) => marks[+n]);
+  }
+
   function articleHtml(a) {
     const h = [];
+    const used = {};
     h.push('<header class="a-head">');
     h.push(`<div class="a-kick">${esc(a.cat || '')}<span> · ${esc(a.source || '')}</span></div>`);
     h.push(`<h1 class="a-title">${esc(a.title)}</h1>`);
@@ -60,13 +85,21 @@ const Reader = (() => {
       h.push('</ol></div>');
     }
     if (!a.full) {
-      h.push('<div class="a-note">這則只拿得到前言：可能要付費訂閱，或網站暫時擋住了。'
-        + '<div class="acts"><button data-act="refetch">再抓一次</button>' + (a.url ? '<button class="g" data-act="open">到原網站看</button>' : '') + '</div></div>');
+      const why = a.lazy || /(^|,)rt(,|$)/.test(a.tags || '') ? (tried.has(a.id) ? '這則抓不到全文：可能要付費訂閱，或網站擋住了。' : '正在抓全文…（只先存了標題和前言）')
+        : '這則只拿得到前言：可能要付費訂閱，或網站暫時擋住了。';
+      h.push(`<div class="a-note">${why}`
+        + '<div class="acts"><button data-act="refetch">再抓一次</button>' + (a.url ? '<button class="g" data-act="open">看原文</button>' : '') + '</div></div>');
     }
+    // 第 14 項：同一件事好幾家有報 → 切換看各家的寫法
+    if (a.alts && a.alts.length) {
+      h.push(`<div class="a-alts"><span>各家寫法</span><button class="on">${esc(a.source)}</button>` + a.alts.slice(0, 8).map((x, k) => `<button data-act="alt:${k}">${esc(x.source)}</button>`).join('') + '</div>');
+    }
+    // 第 15 項：事件串
+    if (a.thread) h.push(`<div class="a-thread"><button data-act="thread">🧵 這件事的前因後果（事件串）</button></div>`);
     let inList = false;
     for (const b of a.blocks || []) {
       if (b.t !== 'li' && inList) { h.push('</ul>'); inList = false; }
-      if (b.t === 'p') h.push(`<p>${esc(b.x)}</p>`);
+      if (b.t === 'p') h.push(`<p>${markTerms(esc(b.x), a.terms, used)}</p>`);
       else if (b.t === 'h') h.push(`<h2 class="sh">${esc(b.x)}</h2>`);
       else if (b.t === 'q') h.push(`<blockquote>${esc(b.x)}</blockquote>`);
       else if (b.t === 'li') { if (!inList) { h.push('<ul class="li">'); inList = true; } h.push(`<li>${esc(b.x)}</li>`); }
@@ -153,6 +186,40 @@ const Reader = (() => {
     }
     // 先排好下一篇和上一篇，翻過去時不會卡
     setTimeout(() => { if (!flip) { art(pos.i + 1); art(pos.i - 1); } }, 60);
+    if (it) after(pos.i);
+  }
+
+  /** 第2版：每篇第一次出現時（記常看的類別、自動抓全文、查名詞）。 */
+  async function after(i) {
+    const it = items[i];
+    const c = art(i);
+    if (!it || !c) return;
+    if (!shown.has(it.id)) { shown.add(it.id); if (onShown) try { onShown(it); } catch (e) { } }
+    const a = c.a;
+    // 只存標題的（即時、更多裡的）點開時才抓全文
+    if (!a.full && !tried.has(a.id) && (a.lazy || /(^|,)rt(,|$)/.test(a.tags || ''))) {
+      tried.add(a.id);
+      const r = await Native.refetch(a.id);
+      cache.delete(i);
+      if (R.hidden || items[pos.i] !== it) return;
+      if (r && r.full) { it.full = true; showHint('抓到全文了'); }
+      if (!flip && !anim) { pos.p = Math.min(pos.p, art(i).n - 1); render(); }
+      return;
+    }
+    // 名詞：每篇查一次（存在文章裡），查到就重畫這一頁
+    if (a.kind === 'news' && !a.terms && !termAsked.has(a.id) && a.full) {
+      termAsked.add(a.id);
+      const t = await Native.terms(a.id);
+      if (t && Object.keys(t).length && !R.hidden && items[pos.i] === it && !flip && !anim) {
+        a.terms = t;
+        const keep = pos.p;
+        cache.delete(i);
+        const n = art(i).n;
+        pos.p = Math.min(keep, n - 1);
+        if (G.two) pos.p -= pos.p % 2;
+        render();
+      }
+    }
   }
 
   // ---------- 前後頁 ----------
@@ -338,6 +405,8 @@ const Reader = (() => {
     }
     if (t.drag === 'none') { render(); return; }
     if (performance.now() - t.t > 600 || Math.abs(e.clientY - t.y) > 14) return;
+    const term = t.target.closest && t.target.closest('.term');
+    if (term) { showTerm(term.dataset.term, term.textContent); return; }
     const act = t.target.closest && t.target.closest('[data-act]');
     if (act) { doAct(act.dataset.act); return; }
     const x = e.clientX;
@@ -348,9 +417,57 @@ const Reader = (() => {
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', e => { if (touch && touch.drag === true) { touch = null; animate(flip.dir > 0 ? startP() : endP(), 250, 0, () => endFlip(false)); } else touch = null; });
 
+  /** 點名詞：跳出一小段維基說明，不用離開文章。 */
+  async function showTerm(title, word) {
+    const card = App.sheet(word, '<div class="termbox muted">查詢中…</div>', el => {
+      if (el.closest('[data-wk]')) { Native.openUrl(el.closest('[data-wk]').dataset.wk); return true; }
+      return false;
+    }, true);
+    const s = await Native.wikiSummary(title);
+    const box = card.querySelector('.termbox');
+    if (!box) return;
+    if (!s) { box.textContent = '暫時查不到（要連網）。'; return; }
+    box.classList.remove('muted');
+    box.innerHTML = `<b>${esc(s.title)}</b><p>${esc(s.text)}</p><div class="src">取自中文維基百科（CC BY-SA 4.0）</div>`
+      + (/^https:\/\/zh\.wikipedia\.org\//.test(s.url) ? `<button class="btn gray" data-wk="${esc(s.url)}">到維基百科看全文</button>` : '');
+  }
+
+  /** 第 14 項：各家寫法（在底部選單裡看，不離開這篇）。 */
+  async function showAlt(a, k) {
+    const x = a.alts[k];
+    const card = App.sheet(x.source + ' 的寫法', `<div class="altbox"><h3>${esc(x.title)}</h3><div class="muted">正在抓 ${esc(x.source)} 的原文…</div></div>`, el => {
+      if (el.closest('[data-open]')) { Native.openUrl(el.closest('[data-open]').dataset.open); return true; }
+      return false;
+    }, true);
+    const r = await Native.alt(x.url, x.source, x.title);
+    const box = card.querySelector('.altbox');
+    if (!box) return;
+    const body = r && r.blocks && r.blocks.length ? r.blocks.map(b => b.t === 'h' ? `<h4>${esc(b.x)}</h4>` : b.t === 'li' ? `<p>・${esc(b.x)}</p>` : `<p>${esc(b.x)}</p>`).join('')
+      : '<p class="muted">抓不到這家的全文（可能要付費或擋程式）。</p>';
+    const url = r && r.url && /^https:\/\//.test(r.url) ? r.url : x.url;
+    box.innerHTML = `<h3>${esc(x.title)}</h3><div class="muted small">${esc(x.source)}</div>${body}<button class="btn gray" data-open="${esc(url)}">看原文</button>`;
+  }
+
   async function doAct(act) {
     const it = items[pos.i];
     if (!it) return;
+    if (act.startsWith('alt:')) { const c = art(pos.i); if (c && c.a.alts) showAlt(c.a, +act.slice(4)); return; }
+    if (act === 'thread') {
+      const c = art(pos.i);
+      const list = Native.list('thread:' + c.a.thread);
+      if (list.length < 2) { showHint('事件串只有這一篇'); return; }
+      App.sheet('事件串：前因後果', list.map((x, k) => `<button class="ir" data-k="${k}"><span class="tx">${x.id === it.id ? '<b>' : ''}${esc(x.title)}${x.id === it.id ? '</b>' : ''}<small>${esc(App.fmtDay(x.day))} · ${esc(x.source)}</small></span></button>`).join(''), el => {
+        const b = el.closest('[data-k]');
+        if (!b) return false;
+        items = list.slice();
+        cache.clear();
+        tocLabel = '事件串';
+        pos = { i: +b.dataset.k, p: 0 };
+        render();
+        return true;
+      });
+      return;
+    }
     if (act === 'open') { const c = art(pos.i); if (c && c.a.url) Native.openUrl(c.a.url); }
     if (act === 'refetch') {
       showHint('正在重新抓這一則…');
@@ -383,6 +500,34 @@ const Reader = (() => {
       showHint('字級：' + { s: '小', m: '中', l: '大', xl: '特大' }[nx]);
     }
     if (r === 'toc') toc();
+    if (r === 'tts') { TTS.playList(items, pos.i); showHint('開始唸（螢幕關掉也會繼續）'); }
+    if (r === 'more' && it) {
+      const c = art(pos.i), a = c ? c.a : it;
+      App.sheet(it.title.length > 26 ? it.title.slice(0, 25) + '…' : it.title,
+        (a.url ? '<button class="ir" data-m="share"><span class="tx">分享原文網址<small>只分享網址，全文只存在你的手機</small></span></button>' : '')
+        + (a.url ? '<button class="ir" data-m="open"><span class="tx">到原網站看</span></button>' : '')
+        + (a.alts && a.alts.length ? '<button class="ir" data-m="alts"><span class="tx">各家寫法（' + (a.alts.length + 1) + ' 家）</span></button>' : '')
+        + (a.thread ? '<button class="ir" data-m="thread"><span class="tx">事件串：前因後果</span></button>' : '')
+        + '<button class="ir" data-m="refetch"><span class="tx">重新抓這一篇</span></button>', el => {
+          const m = el.closest('[data-m]');
+          if (!m) return false;
+          const k = m.dataset.m;
+          if (k === 'share') Native.share(a.title, a.url);
+          if (k === 'open') Native.openUrl(a.url);
+          if (k === 'refetch') setTimeout(() => doAct('refetch'), 50);
+          if (k === 'thread') setTimeout(() => doAct('thread'), 50);
+          if (k === 'alts') {
+            setTimeout(() => App.sheet('各家寫法', [`<button class="ir" data-a="-1"><span class="tx"><b>${esc(a.source)}</b>（現在這篇）<small>${esc(a.title)}</small></span></button>`]
+              .concat(a.alts.map((x, j) => `<button class="ir" data-a="${j}"><span class="tx">${esc(x.source)}<small>${esc(x.title)}</small></span></button>`)).join(''), e2 => {
+              const b = e2.closest('[data-a]');
+              if (!b) return false;
+              if (+b.dataset.a >= 0) setTimeout(() => showAlt(a, +b.dataset.a), 50);
+              return true;
+            }), 50);
+          }
+          return true;
+        });
+    }
   });
 
   function toc() {
@@ -412,9 +557,10 @@ const Reader = (() => {
   addEventListener('resize', () => { if (R.hidden) return; clearTimeout(rz); rz = setTimeout(() => { if (!flip) repaginate(); }, 150); });
 
   /** list：這一疊（同一本書的章節）；i：從第幾篇；page：從第幾頁（-1 = 接著上次讀到的地方）。 */
-  function open(list, i, page, closeCb, label) {
+  function open(list, i, page, closeCb, label, shownCb) {
     items = list.slice();
     onClose = closeCb;
+    onShown = shownCb || null;
     R.hidden = false;
     R.dataset.font = App.cfg().font || 'm';
     R.classList.remove('chrome');

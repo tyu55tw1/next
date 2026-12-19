@@ -74,3 +74,16 @@
   font-size: 13.5px; padding: 8px 14px; border-radius: 18px; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
 .rhint.on { opacity: 1; }
 #measure { position: absolute; left: -100000px; top: 0; visibility: hidden; pointer-events: none; }
+
+/* 第2版：各家寫法、事件串、可以點的名詞 */
+.a-alts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 1em; break-inside: avoid; font-size: .82em; }
+.a-alts span { color: var(--muted-r); margin-right: 2px; }
+.a-alts button { padding: 4px 10px; border-radius: 12px; border: 1px solid var(--muted-r); color: var(--ink-r2); font-size: 1em; }
+.a-alts button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.a-thread { margin: 0 0 1em; break-inside: avoid; }
+.a-thread button { padding: 6px 12px; border-radius: 10px; background: rgba(0,122,255,.12); color: var(--blue); font-size: .85em; font-weight: 600; }
+.term { border-bottom: 1.5px dotted var(--blue); cursor: pointer; }
+.termbox, .altbox { padding: 4px 4px 10px; font-size: 16px; line-height: 1.65; max-height: 60vh; overflow-y: auto; -webkit-user-select: text; user-select: text; }
+.termbox p, .altbox p { margin: .5em 0; }
+.altbox h3 { margin: 0 0 4px; font-size: 18px; }
+.termbox .btn, .altbox .btn { margin-top: 10px; }

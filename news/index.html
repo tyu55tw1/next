@@ -7,11 +7,13 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="shelf.css">
 <link rel="stylesheet" href="reader.css">
+<link rel="stylesheet" href="digest.css">
 </head>
 <body>
 <div id="app">
   <main id="views">
     <section class="view" id="v-shelf"></section>
+    <section class="view" id="v-old" hidden></section>
     <section class="view" id="v-updates" hidden></section>
     <section class="view" id="v-history" hidden></section>
     <section class="view" id="v-set" hidden></section>
@@ -25,12 +27,16 @@
     <button class="rb" data-r="close" aria-label="關閉"></button>
     <div class="rt" id="rtitle"></div>
     <button class="rb" data-r="toc" aria-label="目錄"></button>
+    <button class="rb" data-r="tts" aria-label="唸給我聽"></button>
+    <button class="rb" data-r="more" aria-label="更多"></button>
     <button class="rb" data-r="font" aria-label="字級"></button>
     <button class="rb" data-r="fav" aria-label="收藏"></button>
   </div>
   <div id="rhint" class="rhint"></div>
   <div id="measure" aria-hidden="true"></div>
 </div>
+<section id="digest" hidden></section>
+<div id="ttsbar" hidden></div>
 <div id="sheet" hidden><div class="sheet-bg"></div><div class="sheet-card"></div></div>
 <div id="toast"></div>
 <script src="js/icons.js"></script>
@@ -39,6 +45,9 @@
 <script src="js/reader.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/books.js"></script>
+<script src="js/tts.js"></script>
+<script src="js/digest.js"></script>
+<script src="js/webupd.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
