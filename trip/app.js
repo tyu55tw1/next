@@ -4,7 +4,7 @@
 // 地圖：Leaflet（放在 APK 裡）＋ CARTO／OpenStreetMap 圖磚；地名查座標用 Nominatim（一秒最多 1 次、有快取）。
 // 導航、訂房搜尋一律開 Google 地圖／訂房網站的網址，不用任何地圖 API。時間都是估計。
 "use strict";
-const VERSION = "2.3";
+const VERSION = "2.4";
 
 /* ===== 設定值 ===== */
 const K = {
@@ -29,8 +29,8 @@ const AI_PER_DAY = 40;
 // AI 模型：先用 gemini-3.8-flash（Flash 等級，地點、店名比 Lite 準），思考調到最少，回得快。
 // 忙線、下架或不支援某個參數就換下一個；Lite 最快但比較容易寫錯店名，放最後當備用。
 // 工廠改（12/19）：3.8-flash 不支援 minimal（每次都被 400 拒絕）、3.6-flash／flash-latest 免費版常塞車要白等 15 秒，
-// 改成：3.8-flash（思考 low）等 7 秒沒開始回就換 Lite（實測排 2 天約 4 秒）
-const AI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];   // 最後兩個 Lite 版比較不擠，當備用
+// 12/19 使用者：不想等，直接用 Lite（實測排 2 天約 4 秒）；Lite 都忙才用 3.8-flash（思考 low）
+const AI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"];   // Lite 先用；最後的 3.8-flash 比較準但常塞車，當備用
 const AI_RETRY = [10, 20, 40];      // Gemini 忙線：自動再試 3 次，間隔秒數
 const AI_THINK = {"gemini-3.8-flash": {thinkingLevel: "low"}, "gemini-3.5-flash-lite": {thinkingLevel: "minimal"}, "gemini-3.1-flash-lite": {thinkingLevel: "minimal"}};
 const AI_ONE = m => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
@@ -2150,7 +2150,7 @@ function renderSettings() {   // iOS 分組清單：每個設定一組，說明�
     I.group("AI 模型",
       I.row({icon: ic("spark"), color: "purple", title: "使用的模型", value: esc(AI_MODELS[0])}) +
       I.row({icon: ic("clock"), color: "gray", title: "剛剛回答的", value: AI_LAST ? esc(AI_LAST) : "這次還沒用過"}),
-      `地點和店名比 Lite 版準；Google 那邊塞車、${FIRST_MS / 1000} 秒還沒開始回，就自動改用比較快的 ${AI_MODELS.slice(1).join("、")}（店名偶爾不準，出發前看一下地圖）；全部都忙時，倒數後自動再試 ${AI_RETRY.length} 次（不多算 AI 次數）。`) +
+      `用最快的 Lite 版，幾秒就排好（店名偶爾不準，出發前看一下地圖）。它忙線時自動改用 ${AI_MODELS.slice(1).join("、")}；全部都忙時，倒數後自動再試 ${AI_RETRY.length} 次（不多算 AI 次數）。`) +
     (typeof homeAirCard === "function" ? homeAirCard() : "") +
     I.group("字體大小", `<div data-textsize></div>`, "整個 App 的字一起放大或縮小，會記住你的選擇。", "pad") +
     I.group("地圖樣式", seg(`<button class="${tiles === "soft" ? "on" : ""}" data-act="tiles" data-v="soft">柔和</button><button class="${tiles === "osm" ? "on" : ""}" data-act="tiles" data-v="osm">標準</button>`),
