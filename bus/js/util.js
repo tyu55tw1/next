@@ -115,4 +115,4 @@ function mdLite(s) {
   return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^\s*[-*]\s+/gm, '• ');
 }
 
-window.WEB_VER = '2.4';
+window.WEB_VER = '2.6';

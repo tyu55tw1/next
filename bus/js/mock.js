@@ -65,7 +65,7 @@ const MOCK = (() => {
         const passed = e1 != null && e1 < 0;
         const est = passed ? e2 : e1;
         out.push({
-          PlateNumb: passed ? '' : 'KKA-' + (r.uid.length * 101 + d), StopUID: s.uid, StopName: N(s.name), RouteUID: r.uid, RouteName: N(r.name), Direction: d,
+          PlateNumb: passed ? '' : (r.uid === 'TNN_O3' && d === 0 ? 'KKA-707' : 'KKA-' + (r.uid.length * 101 + d)), StopUID: s.uid, StopName: N(s.name), RouteUID: r.uid, RouteName: N(r.name), Direction: d,
           EstimateTime: ended ? undefined : est, StopStatus: ended ? 3 : (est == null ? 1 : 0),
           Estimates: ended ? [] : [{ EstimateTime: est }].concat(passed ? [] : [{ EstimateTime: e2 }]),
           IsLastBus: !ended && e2 == null && est != null,
@@ -82,12 +82,34 @@ const MOCK = (() => {
     return [{ PlateNumb: 'KKA-707', RouteUID: r.uid, Direction: 0, StopUID: suid(r, 0, 2), StopSequence: 3, StopName: N(r.stops[2][0]), A2EventType: 1, GPSTime: new Date().toISOString() }];
   }
 
+  // 2.6：公車 GPS 位置（A1 RealTimeByFrequency）。橘3 去程 KKA-707 在第 3、4 站之間慢慢移動，
+  // KKA-818 的 GPS 是 5 分鐘前的（畫成灰色）；其他路線每個方向一台
+  function pos(uidR) {
+    const out = [];
+    const now = Date.now();
+    const bearing = (a, b) => { const y = Math.sin((b[2] - a[2]) * Math.PI / 180) * Math.cos(b[1] * Math.PI / 180), x = Math.cos(a[1] * Math.PI / 180) * Math.sin(b[1] * Math.PI / 180) - Math.sin(a[1] * Math.PI / 180) * Math.cos(b[1] * Math.PI / 180) * Math.cos((b[2] - a[2]) * Math.PI / 180); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; };
+    const at = (r, d, i, f, plate, ageMin) => {
+      const ss = stopsOf(r, d), a = ss[i], b = ss[Math.min(i + 1, ss.length - 1)];
+      const A = [0, a.lat, a.lon], B = [0, b.lat, b.lon];
+      out.push({ PlateNumb: plate, RouteUID: r.uid, RouteName: N(r.name), SubRouteUID: r.uid + '0', Direction: d,
+        BusPosition: P(+(a.lat + (b.lat - a.lat) * f).toFixed(6), +(a.lon + (b.lon - a.lon) * f).toFixed(6)), Speed: 28, Azimuth: Math.round(bearing(A, B)),
+        DutyStatus: 1, BusStatus: 0, GPSTime: new Date(now - ageMin * 60000).toISOString(), UpdateTime: new Date(now).toISOString() });
+    };
+    for (const r of ROUTES) {
+      if (uidR && r.uid !== uidR) continue;
+      const f = (now / 1000 % 180) / 180;   // 3 分鐘從一站走到下一站
+      if (r.uid === 'TNN_O3') { at(r, 0, 2, f, 'KKA-707', 0.2); at(r, 0, 5, 0.4, 'KKA-818', 5); at(r, 1, 1, f, 'KKA-929', 0.5); }
+      else { at(r, 0, 1, f, 'KKB-' + (r.uid.length * 37), 0.3); at(r, 1, 0, 0.6, 'KKC-' + (r.uid.length * 41), 0.8); }
+    }
+    return out;
+  }
+
   // 台鐵（站號是示範用的）
   const TRA = [['1000', '臺北', 25.0478, 121.5170], ['3300', '臺中', 24.1372, 120.6869], ['4080', '嘉義', 23.4792, 120.4413], ['4120', '新營', 23.3065, 120.3230], ['4140', '隆田', 23.1940, 120.3180],
     ['4160', '善化', 23.1330, 120.3060], ['4170', '南科', 23.1080, 120.3030], ['4180', '新市', 23.0790, 120.2900], ['4200', '永康', 23.0380, 120.2530],
     ['4210', '大橋', 23.0190, 120.2240], ['4220', '臺南', 22.9971, 120.2129], ['4230', '南臺南', 22.9820, 120.2160], ['4250', '仁德', 22.9720, 120.2400], ['4400', '高雄', 22.6390, 120.3020], ['5000', '屏東', 22.6690, 120.4860], ['5050', '潮州', 22.5500, 120.5420],
-    ['5040', '竹田', 22.58, 120.53], ['5020', '九曲堂', 22.65, 120.42], ['4440', '鳳山', 22.63, 120.36], ['4420', '科工館', 22.64, 120.32], ['4410', '民族', 22.65, 120.31], ['4350', '新左營', 22.69, 120.31],
-    ['4340', '楠梓', 22.73, 120.33], ['4330', '橋頭', 22.76, 120.31], ['4320', '岡山', 22.79, 120.30], ['4310', '路竹', 22.86, 120.26], ['4300', '湖內', 22.90, 120.23], ['4290', '大湖', 22.91, 120.22],
+    ['5040', '竹田', 22.58, 120.53], ['5020', '九曲堂', 22.65, 120.42], ['4440', '鳳山', 22.63, 120.36], ['4420', '科工館', 22.64, 120.32], ['4410', '民族', 22.65, 120.31], ['4340', '新左營', 22.69, 120.31],
+    ['4345', '楠梓', 22.73, 120.33], ['4330', '橋頭', 22.76, 120.31], ['4320', '岡山', 22.79, 120.30], ['4310', '路竹', 22.86, 120.26], ['4300', '湖內', 22.90, 120.23], ['4290', '大湖', 22.91, 120.22],
     ['4280', '中洲', 22.93, 120.22], ['4270', '保安', 22.94, 120.23], ['4100', '南靖', 23.41, 120.43]];
   const traName = id => (TRA.find(s => s[0] === id) || [0, id])[1];
   const T3278 = [['潮州', '20:28'], ['竹田', '20:33'], ['屏東', '20:45'], ['九曲堂', '20:55'], ['鳳山', '21:05'], ['科工館', '21:12'], ['高雄', '21:18'], ['民族', '21:22'], ['新左營', '21:28'],
@@ -136,9 +158,15 @@ const MOCK = (() => {
     return null;
   }
   function traLiveAll() {
-    return { TrainLiveBoards: [{ TrainNo: '3278', StationID: '4230', StationName: N('南臺南'), TrainStationStatus: 2, DelayTime: 4 }, { TrainNo: '3274', StationID: '4160', StationName: N('善化'), TrainStationStatus: 1, DelayTime: 0 }] };
+    // 2.6：誤點排行要看的假資料（25 班，有快有慢）
+    const ty = ['自強(3000)', '區間', '區間快', '莒光', '自強(普悠瑪)'];
+    const st = TRA.slice(0, 30);
+    const more = Array.from({ length: 23 }, (_, i) => ({ TrainNo: String(101 + i * 4), TrainTypeName: N(ty[i % ty.length]), StationID: st[i % st.length][0], StationName: N(st[i % st.length][1]),
+      TrainStationStatus: i % 3, DelayTime: [0, 2, 5, 1, 12, 0, 3, 25, 7, 0, 1, 9, 15, 4, 0, 6, 2, 31, 8, 0, 11, 3, 18][i], UpdateTime: new Date().toISOString() }));
+    return { TrainLiveBoards: [{ TrainNo: '3278', TrainTypeName: N('區間'), StationID: '4230', StationName: N('南臺南'), TrainStationStatus: 2, DelayTime: 4 }, { TrainNo: '3274', TrainTypeName: N('區間'), StationID: '4160', StationName: N('善化'), TrainStationStatus: 1, DelayTime: 0 }].concat(more) };
   }
-  const THSR = [['0990', '南港', 25.0531, 121.6070], ['1000', '台北', 25.0478, 121.5170], ['1040', '台中', 24.1121, 120.6158], ['1060', '嘉義', 23.4594, 120.3233], ['1070', '台南', 22.9252, 120.2858], ['1080', '左營', 22.6874, 120.3077]];
+  // 2.6：站號改成交通部真正的高鐵站號（0990 南港 … 1060 台南、1070 左營），車站小故事才對得上
+  const THSR = [['0990', '南港', 25.0531, 121.6070], ['1000', '台北', 25.0478, 121.5170], ['1040', '台中', 24.1121, 120.6158], ['1050', '嘉義', 23.4594, 120.3233], ['1060', '台南', 22.9252, 120.2858], ['1070', '左營', 22.6874, 120.3077]];
   function thsrOD(o, d) {
     const out = [];
     for (let t = 6 * 60 + 15, n = 801; t < 23 * 60 + 30; t += 35, n += 2) out.push({ DailyTrainInfo: { TrainNo: String(n), Direction: 1 },
@@ -193,6 +221,7 @@ const MOCK = (() => {
     if (/Bus\/Schedule\//.test(p)) return p.includes('/Tainan') ? sched() : [];
     if (/Bus\/EstimatedTimeOfArrival\//.test(p)) return eta(o => (!ids.length || ids.includes(o.StopUID)) && (!rid || o.RouteUID === rid));
     if (/Bus\/RealTimeNearStop\//.test(p)) return near(rid);
+    if (/Bus\/RealTimeByFrequency\//.test(p)) return pos(rid);
     if (/Rail\/TRA\/Station(\?|$)/.test(p)) return { Stations: TRA.map(s => ({ StationID: s[0], StationName: N(s[1]), StationPosition: P(s[2], s[3]) })) };
     let m;
     if ((m = p.match(/TRA\/DailyTrainTimetable\/OD\/(\w+)\/to\/(\w+)/))) return traOD(m[1], m[2]);

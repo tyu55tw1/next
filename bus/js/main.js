@@ -40,6 +40,7 @@ window.appOpen = o => {
   if (o === 'settings') return openSettings();
   const [kind, id] = o.split(':');
   if (kind === 'train' && id) return openTrain(id, ymd(), null);
+  if (kind === 'thsr' && /^\w{1,6}$/.test(id || '')) return openTrain(id, ymd(), null, 'thsr');   // 2.6：火車小工具點高鐵那一列
   if (kind === 'stop' && id) {   // 桌面小工具點一列
     const x = Home.saved().find(s => s.id === id);
     if (x && x.t === 'bus') return openRoute(x.city, x.route, x.dir || 0, x.stop);

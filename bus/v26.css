@@ -1,0 +1,43 @@
+/* 2.6：地圖看車、跟車、車牌、誤點排行、車站小故事 */
+.rmseg { margin: 10px 0 10px; }
+.rmseg.sm button { font-size: 13.5px; height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+.r26map, .t26map { height: 360px; }
+@media (min-height: 800px) { .r26map, .t26map { height: 46vh; } }
+
+/* 地圖上的公車：箭頭是車頭方向，下面是車牌 */
+.bmk { position: relative; width: 34px; height: 34px; border-radius: 50%; background: var(--org); color: #fff; border: 2px solid #1E2422; display: grid; place-items: center; }
+.bmk i { display: grid; place-items: center; line-height: 0; }
+.bmk span { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 800; color: #1E2422; background: #fff; border-radius: 6px; padding: 0 4px; border: 1px solid #1E2422; }
+.bmk.old { background: #9AA19D; }
+.bmk.fol { background: #E5534B; transform: scale(1.15); }
+
+/* 火車（推算位置） */
+.tmk { width: 30px; height: 30px; border-radius: 9px; color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 800; border: 2px solid #1E2422; background: var(--tra); }
+.tmk.thsr { background: var(--thsr); font-size: 10px; }
+
+/* 車牌 */
+.plate { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); font-size: 12px; font-weight: 700; line-height: 20px; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.plate.on { background: #E5534B; color: #fff; border-color: #E5534B; }
+.stop.fol { background: var(--teal-soft); }
+.platechips { flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.platechips .chip i, .platechips .chip .ic { width: 16px; height: 16px; }
+.platechips .chip.old { color: var(--mute); }
+
+/* 跟車：底部固定 */
+.followbar { position: sticky; bottom: 8px; z-index: 5; display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.followbar .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.followbar b { font-size: 14px; }
+.followbar span { color: var(--teal-ink); font-weight: 700; font-size: 14px; }
+.followbar small { color: var(--mute); font-size: 12.5px; }
+.followbar .btn { height: 40px; padding: 0 14px; font-size: 14px; background: #E5534B; color: #fff; }
+.tfollowbtn { width: 100%; margin: 4px 0 10px; background: var(--teal-soft); color: var(--teal-ink); }
+.tfollowbtn i, .tfollowbtn .ic { width: 18px; height: 18px; }
+
+/* 誤點排行 */
+.rank { width: 28px; text-align: center; font-weight: 800; color: var(--mute); flex: none; }
+
+/* 車站小故事 */
+.trivia { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--ai-bg); color: var(--ai-ink); }
+.trivia small { display: block; font-size: 12.5px; font-weight: 700; opacity: .85; }
+.trivia p { margin: 4px 0 2px; font-size: 15px; line-height: 1.5; color: var(--ink); }
+.trivia .lnk { color: var(--ai-ink); font-size: 13px; }
