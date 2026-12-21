@@ -4,7 +4,9 @@ import * as db from './db.js';
 import { aiRaw, hasKey, online } from './platform.js';
 import { blobToB64, sleep, grams, stripMarks, COLORS, ymd } from './util.js';
 
-export const DEFAULT_MODEL = 'gemini-3.5-flash';   // 工廠改（12/21）：3.8-flash 太常回「太忙」
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';   // 工廠改（12/21）：3.8／3.5-flash 常回「太忙」，lite 最快
+// 工廠加：模型太忙（503／500／逾時／額度）時，下一次重試換備用模型
+const FALLBACK = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'];
 export async function model() { return (await db.meta('model')) || DEFAULT_MODEL; }
 
 export class AIError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
@@ -43,7 +45,8 @@ export async function callAI(parts, { json = false, maxTokens = 8192, temperatur
   const m = await model();
   let last;
   for (let attempt = 0; attempt < 3; attempt++) {
-    const r = await aiRaw(m, body);
+    const chain = [m, ...FALLBACK.filter(x => x !== m)];
+    const r = await aiRaw(chain[attempt] || m, body);
     if (r.ok) {
       let j;
       try { j = JSON.parse(r.body); } catch (e) { throw new AIError('bad', AI_MSG.bad); }
@@ -57,9 +60,9 @@ export async function callAI(parts, { json = false, maxTokens = 8192, temperatur
     if (r.status === 413) throw new AIError('big', AI_MSG.big);
     if (r.status === 400) { const e = new AIError('badreq', 'Gemini 不接受這份內容：' + (/"message":\s*"([^"]+)"/.exec(msg) || [, ''])[1]); e.raw = msg; throw e; }
     last = r;
-    if (r.status === 429) { if (attempt === 2) throw new AIError('quota', AI_MSG.quota); await sleep(8000 * (attempt + 1)); continue; }
+    if (r.status === 429) { if (attempt === 2) throw new AIError('quota', AI_MSG.quota); await sleep(2000); continue; }
     if (r.status === 0 && !online()) throw new AIError('offline', AI_MSG.offline);
-    await sleep(3000 * (attempt + 1));
+    await sleep(1500);
   }
   throw new AIError(last && last.status === 0 ? 'network' : 'network', AI_MSG.network);
 }

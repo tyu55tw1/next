@@ -480,8 +480,8 @@ async function settings(args, ctx) {
       const t = el.querySelector('#st-test');
       if (t) t.onclick = async () => {
         const b = busy('測試中…');
-        try { const { callAI } = await import('./ai.js'); const r = await callAI([{ text: '只回「可以」兩個字' }], { maxTokens: 20 }); toast('可以用 ✅ ' + r.slice(0, 10)); }
-        catch (e) { toast(e.message || '不能用'); } finally { b.done(); }
+        try { const list = await listModels(); toast('金鑰可以用 ✅（Google 回了 ' + list.length + ' 個模型）'); }   // 工廠改：只問金鑰有沒有效，跟其他 App 一樣幾秒就知道
+        catch (e) { const m = String(e.message || ''); toast(/（(400|401|403)）/.test(m) ? 'Gemini 金鑰不對（AQ. 開頭的新金鑰目前不能用，請用 AIza 開頭的）' : (m || '不能用'), 5000); } finally { b.done(); }
       };
       const d = el.querySelector('#st-del');
       if (d) d.onclick = async () => { if (await confirmBox('刪除這支手機上的 Gemini 金鑰？', { danger: true, ok: '刪除' })) { setKey(''); ctx.render(); } };

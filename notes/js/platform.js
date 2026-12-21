@@ -33,7 +33,7 @@ async function webSend(method, url, body) {
   const key = localStorage.getItem(KEY);
   if (!key) return { ok: false, status: 0, error: 'nokey', body: '' };
   try {
-    const r = await fetch(BASE + url, { method, headers: Object.assign({ 'x-goog-api-key': key }, body ? { 'Content-Type': 'application/json' } : {}), body });
+    const r = await fetch(BASE + url, { signal: AbortSignal.timeout ? AbortSignal.timeout(method === 'GET' ? 20000 : 120000) : undefined, method, headers: Object.assign({ 'x-goog-api-key': key }, body ? { 'Content-Type': 'application/json' } : {}), body });
     return { ok: r.ok, status: r.status, body: await r.text() };
   } catch (e) { return { ok: false, status: 0, error: '連不上', body: '' }; }
 }
