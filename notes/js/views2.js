@@ -488,7 +488,7 @@ async function settings(args, ctx) {
       el.querySelector('#st-model').onchange = async e => { const v = e.target.value.trim(); await db.setMeta('model', /^[a-z0-9][a-z0-9.\-]+$/.test(v) ? v : DEFAULT_MODEL); toast('模型改好了'); runQueue(); };
       el.querySelector('#st-list').onclick = async () => {
         const b = busy('抓模型清單…');
-        try { const list = await listModels(); el.querySelector('#st-models').innerHTML = list.map(x => `<option value="${esc(x)}">`).join(''); const v = await choose('選模型', list.slice(0, 40).map(x => ({ v: x, label: x }))); if (v) { await db.setMeta('model', v); ctx.render(); } }
+        try { const list = await listModels(); b.done();   /* 工廠修：先關轉圈，不然會蓋住選單 */ el.querySelector('#st-models').innerHTML = list.map(x => `<option value="${esc(x)}">`).join(''); const pick = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'].filter(x => list.includes(x)); const v = await choose('選模型', [...pick, ...list.filter(x => !pick.includes(x))].slice(0, 40).map(x => ({ v: x, label: x, sub: x === 'gemini-3.5-flash-lite' ? '建議：最快' : x === 'gemini-3.8-flash' ? '比較聰明，但常常太忙' : '' }))); if (v) { await db.setMeta('model', v); ctx.render(); } }
         catch (e) { toast(e.message); } finally { b.done(); }
       };
       el.querySelector('#st-theme').onchange = async e => { await db.setMeta('theme', e.target.value); window.appTheme(); };
