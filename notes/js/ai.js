@@ -4,7 +4,7 @@ import * as db from './db.js';
 import { aiRaw, hasKey, online } from './platform.js';
 import { blobToB64, sleep, grams, stripMarks, COLORS, ymd } from './util.js';
 
-export const DEFAULT_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_MODEL = 'gemini-3.5-flash';   // 工廠改（12/21）：3.8-flash 太常回「太忙」
 export async function model() { return (await db.meta('model')) || DEFAULT_MODEL; }
 
 export class AIError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
