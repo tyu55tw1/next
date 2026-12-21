@@ -1,5 +1,5 @@
 // iPhone／瀏覽器版：把畫面檔案存在手機，沒網路也能打開。改版時 VERSION 會跟著改（tools/release.mjs）。
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const CACHE = 'reading-notes-' + VERSION;
 const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'js/main.js', 'js/db.js', 'js/util.js', 'js/platform.js', 'js/ai.js', 'js/srs.js', 'js/zip.js', 'js/backup.js', 'js/capture.js',
