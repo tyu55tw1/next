@@ -471,6 +471,15 @@ const D = (() => {
     const days = [];
     for (let i = 0, d = today; i < 42 && days.length < 30; i++, d = U.addDays(d, 1)) { const wd = new Date(d + 'T00:00:00Z').getUTCDay(); if (wd && wd !== 6) days.push(d); }
     const out = [];
+    // 工廠加（12/21）：Nasdaq 常連不上（每頁要等 20 秒才放棄，30 頁會卡好幾分鐘）。
+    // 先試第一天：連不上就整個跳過，1 小時內不再試
+    if (cache.get('nqDown', 3600e3)) throw new DataError('Nasdaq 暫時連不上，1 小時後再試');
+    if (!cache.get('nq.' + days[0], 12 * 3600e3)) {
+      try {
+        const j0 = await json(`https://api.nasdaq.com/api/calendar/earnings?date=${days[0]}`, { headers: { Accept: 'application/json, text/plain, */*', Origin: 'https://www.nasdaq.com', Referer: 'https://www.nasdaq.com/' } });
+        cache.set('nq.' + days[0], (((j0 || {}).data || {}).rows || []).map(x => [String(x.symbol || '').replace('.', '-'), x.time]));
+      } catch (e) { cache.set('nqDown', 1); throw new DataError('Nasdaq 暫時連不上，1 小時後再試'); }
+    }
     const res = await limit(days, 3, async d => {
       const key = 'nq.' + d, hit = cache.get(key, 12 * 3600e3);
       if (hit) return hit;
