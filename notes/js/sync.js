@@ -58,6 +58,7 @@ async function referenced() {
     (n.audioIds || []).forEach(i => used.set(i, 'audio'));
   }
   for (const m of await db.all('mistakes')) if (m.imageId) used.set(m.imageId, 'img');
+  for (const s of await db.all('subjects')) for (const e of s.exams || []) for (const i of (e && e.scope && e.scope.imageIds) || []) used.set(i, 'img');   // 1.3：考試範圍通知照片
   return used;
 }
 

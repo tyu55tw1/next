@@ -13,6 +13,7 @@ import { KIND, KIND_ICON, subjectMap, sortedSubjects, chip, statusBadge, noteRow
 import { VIEWS2 } from './views2.js';
 import * as gd from './gdrive.js';
 import { syncState } from './sync.js';
+import { examsOf, upcomingExams, nextExam, hasScope, inScope, picked, scopeNotes, addExam, updateExam, removeExam, setScope, matchTyped, readNotice, daysTo } from './exams.js';   // 1.3：一科多次考試＋考試範圍
 
 // ================= 今天 =================
 async function today(args, ctx) {
@@ -22,7 +23,10 @@ async function today(args, ctx) {
   const waiting = notes.filter(n => n.status === 'pending' || n.status === 'working');
   const failed = notes.filter(n => n.status === 'error');
   const st = queueState();
-  const exams = [...subj.values()].map(s => ({ s, d: examDays(s) })).filter(x => x.d != null && x.d <= 60).sort((a, b) => a.d - b.d);
+  // 1.3：每一次考試分開倒數，顯示考試名稱
+  const exams = [];
+  for (const s of subj.values()) for (const { e, d } of upcomingExams(s)) if (d <= 60) exams.push({ s, e, d });
+  exams.sort((a, b) => a.d - b.d);
   const last = await db.meta('lastBackup', 0);
   // 1.2：有登入雲端同步時，每天會自動備份到雲端硬碟，就不用提醒「該備份了」；改成同步出問題才提醒
   const gs = gd.status();
@@ -40,7 +44,7 @@ async function today(args, ctx) {
   const total = q.due.length + q.rush.length;
   h += `<section class="card hero"><div><div class="big-num">${total}</div><div class="muted">今天要複習的卡${q.rush.length ? `（含考前衝刺 ${q.rush.length} 張）` : ''}</div></div>${total ? '<button class="btn primary" data-go="run/all">開始複習</button>' : '<span class="muted small">今天複習完了</span>'}</section>`;
 
-  if (exams.length) h += `<section class="card"><h2>考試倒數</h2><div class="exam-list">${exams.slice(0, 4).map(x => `<a class="exam" data-go="subject/${esc(x.s.id)}" href="#" style="--c:${esc(x.s.color)}"><b>${x.d === 0 ? '今天' : x.d + ' 天'}</b><span>${esc(x.s.name)}${x.s.exam.label ? ' ' + esc(x.s.exam.label) : ''}</span><small>${esc(x.s.exam.date)}</small></a>`).join('')}</div></section>`;
+  if (exams.length) h += `<section class="card"><h2>考試倒數</h2><div class="exam-list">${exams.slice(0, 6).map(x => `<a class="exam" data-go="subject/${esc(x.s.id)}" href="#" style="--c:${esc(x.s.color)}"><b>${x.d === 0 ? '今天' : x.d + ' 天'}</b><span>${esc(x.s.name)} ${esc(x.e.name || '考試')}</span><small>${esc(x.e.date)}${hasScope(x.e) ? `・範圍 ${scopeNotes(x.e, notes.filter(n => n.subjectId === x.s.id)).length} 篇` : ''}</small></a>`).join('')}</div></section>`;
 
   h += `<section class="quick">
     <button data-act="cam"><span>📷</span>拍照</button>
@@ -221,8 +225,8 @@ async function subjects(args, ctx) {
   h += `<div class="subj-grid">${list.map(s => {
     const n = notes.filter(x => x.subjectId === s.id).length;
     const due = cards.filter(c => c.subjectId === s.id && (c.due || 0) < now).length;
-    const d = examDays(s);
-    return `<a class="subj" data-go="subject/${esc(s.id)}" href="#" style="--c:${esc(s.color)}"><b>${esc(s.name)}</b><small>${n} 篇筆記${due ? `・${due} 張要複習` : ''}</small>${d != null ? `<em>${d === 0 ? '今天考試' : `考試倒數 ${d} 天`}</em>` : ''}</a>`;
+    const nx = nextExam(s);
+    return `<a class="subj" data-go="subject/${esc(s.id)}" href="#" style="--c:${esc(s.color)}"><b>${esc(s.name)}</b><small>${n} 篇筆記${due ? `・${due} 張要複習` : ''}</small>${nx ? `<em>${nx.d === 0 ? `今天${esc(nx.e.name || '考試')}` : `${esc(nx.e.name || '考試')}倒數 ${nx.d} 天`}</em>` : ''}</a>`;
   }).join('')}</div>`;
   if (none.length) h += `<section class="card"><h2>未分類 <small>${none.length} 篇</small></h2><div class="list">${none.slice(0, 30).map(n => noteRow(n, null, { showSubject: false })).join('')}</div></section>`;
   return {
@@ -245,19 +249,24 @@ async function subject([id, t = 'notes', filter = ''], ctx) {
   if (!s) return null;
   const notes = (await db.all('notes')).filter(n => n.subjectId === id).sort((a, b) => b.createdAt - a.createdAt);
   const q = await todayQueue(id);
-  const d = examDays(s);
+  // 1.3：一科多次考試，各有範圍
+  const ups = upcomingExams(s);
+  const nx = ups[0] || null;
   let h = `<div class="subj-head" style="--c:${esc(s.color)}">
     <div><b>${esc(s.name)}</b>${s.teacher ? `<small>${esc(s.teacher)}</small>` : ''}</div>
-    <button class="exam-btn" data-act="exam">${d != null ? `<b>${d === 0 ? '今天' : d + ' 天'}</b><small>${esc(s.exam.label || '考試')} ${esc(s.exam.date)}</small>` : '<small>設定考試日期</small>'}</button>
-  </div>
-  <div class="row wrap">${q.due.length + q.rush.length ? `<button class="btn primary" data-go="run/${esc(id)}">複習這科 ${q.due.length + q.rush.length} 張</button>` : ''}<button class="btn ghost" data-go="ask/${esc(id)}">問這科的筆記</button></div>
+    <button class="exam-btn" data-act="exam">${nx ? `<b>${nx.d === 0 ? '今天' : nx.d + ' 天'}</b><small>${esc(nx.e.name || '考試')} ${esc(nx.e.date)}</small>` : '<small>設定考試日期和範圍</small>'}</button>
+  </div>`;
+  if (ups.length) h += `<div class="scope-list">${ups.slice(0, 4).map(({ e, d }) => `<button class="scope-bar" data-scope="${esc(e.id)}" style="--c:${esc(s.color)}"><span>📌 ${esc(e.name || '考試')} ${esc(e.date)}${d === 0 ? '（今天）' : `（${d} 天）`}</span><small>${hasScope(e) ? `考試範圍 ${scopeNotes(e, notes).length} 篇筆記・點這裡改` : '還沒設範圍，用整科・點這裡設範圍'}</small></button>`).join('')}</div>`;
+  h += `<div class="row wrap">${q.due.length + q.rush.length ? `<button class="btn primary" data-go="run/${esc(id)}">複習這科 ${q.due.length + q.rush.length} 張</button>` : ''}<button class="btn ghost" data-go="ask/${esc(id)}">問這科的筆記</button></div>
   <div class="tabs-s">${STABS.map(([k, l]) => `<a href="#" class="${k === t ? 'on' : ''}" data-go="subject/${esc(id)}/${k}">${l}</a>`).join('')}</div>`;
 
   if (t === 'notes') {
     const tags = [...new Set(notes.flatMap(n => n.tags || []))].slice(0, 30);
     const kinds = [...new Set(notes.map(n => n.kind))];
-    const list = notes.filter(n => !filter || n.kind === filter || (n.tags || []).includes(filter));
-    if (kinds.length > 1 || tags.length) h += `<div class="chips"><a href="#" class="${!filter ? 'on' : ''}" data-go="subject/${esc(id)}/notes">全部</a>${kinds.map(k => `<a href="#" class="${filter === k ? 'on' : ''}" data-go="subject/${esc(id)}/notes/${esc(k)}">${KIND[k] || k}</a>`).join('')}${tags.map(g => `<a href="#" class="${filter === g ? 'on' : ''}" data-go="subject/${esc(id)}/notes/${encodeURIComponent(g)}">#${esc(g)}</a>`).join('')}</div>`;
+    const scoped = ups.filter(x => hasScope(x.e));
+    const fx = filter && filter[0] === '@' ? (examsOf(s).find(e => '@' + e.id === filter) || null) : null;
+    const list = notes.filter(n => !filter || (fx ? inScope(fx, n) : filter[0] !== '@' && (n.kind === filter || (n.tags || []).includes(filter))));
+    if (kinds.length > 1 || tags.length || scoped.length) h += `<div class="chips"><a href="#" class="${!filter ? 'on' : ''}" data-go="subject/${esc(id)}/notes">全部</a>${scoped.map(({ e }) => `<a href="#" class="${filter === '@' + e.id ? 'on' : ''}" data-go="subject/${esc(id)}/notes/@${esc(e.id)}">📌 ${esc(e.name || '考試')}範圍</a>`).join('')}${kinds.map(k => `<a href="#" class="${filter === k ? 'on' : ''}" data-go="subject/${esc(id)}/notes/${esc(k)}">${KIND[k] || k}</a>`).join('')}${tags.map(g => `<a href="#" class="${filter === g ? 'on' : ''}" data-go="subject/${esc(id)}/notes/${encodeURIComponent(g)}">#${esc(g)}</a>`).join('')}</div>`;
     h += list.length ? `<div class="list">${list.map(n => noteRow(n, s, { showSubject: false })).join('')}</div>` : empty('這一科還沒有筆記，按下面的相機拍一張。');
   }
   if (t === 'books') {
@@ -277,8 +286,12 @@ async function subject([id, t = 'notes', filter = ''], ctx) {
   }
   if (t === 'handout') {
     const ho = s.handout;
-    if (ho) h += `<div class="row wrap"><button class="btn primary" data-act="ho-pdf">匯出 PDF</button><button class="btn ghost" data-act="ho-share">分享文字</button><button class="btn ghost" data-act="ho-make">重新產生</button></div><p class="hint">${esc(fmtWhen(ho.at))} 用 ${ho.notes || ''} 篇筆記產生</p><article class="md">${md(ho.md)}</article>`;
-    else h += `<div class="card"><p>把這一科整理好的筆記、名詞、錯題，合成一份考前總複習講義，可以匯出 PDF 印出來。</p><button class="btn primary" data-act="ho-make">產生考前重點講義</button></div>`;
+    // 1.3：照哪次考試產生（標題寫考試名稱；有設範圍就只用範圍內的）
+    const makeBtns = ups.map(({ e }) => `<button class="btn ${ho ? 'ghost' : 'primary'}" data-ho-exam="${esc(e.id)}">${ho ? '重新產生' : '產生'}「${esc(e.name || '考試')}」講義${hasScope(e) ? '（範圍內）' : '（整科）'}</button>`).join('') + `<button class="btn ghost" data-act="ho-make">${ups.length ? '不指定考試，用整科' : (ho ? '重新產生' : '產生考前重點講義')}</button>`;
+    const he = ho && ho.examId ? examsOf(s).find(e => e.id === ho.examId) : null;
+    const stale = he && ho.scoped !== hasScope(he) || (he && hasScope(he) && ((he.scope && he.scope.at) || 0) !== (ho.scopeAt || 0));
+    if (ho) h += `<div class="row wrap"><button class="btn primary" data-act="ho-pdf">匯出 PDF</button><button class="btn ghost" data-act="ho-share">分享文字</button></div><div class="row wrap">${makeBtns}</div><p class="hint">${esc(fmtWhen(ho.at))} ${ho.examId ? `照「${esc(ho.examName || '考試')}」${ho.scoped ? '的範圍內' : '（整科）'}` : '用整科'} ${esc(String(ho.notes || ''))} 篇筆記產生${stale ? '。考試範圍改過了，可以重新產生' : ''}</p><article class="md">${md(ho.md)}</article>`;
+    else h += `<div class="card"><p>把這一科整理好的筆記、名詞、錯題，合成一份考前總複習講義，可以匯出 PDF 印出來。${ups.some(x => hasScope(x.e)) ? '有設考試範圍的考試，只用範圍內的筆記。' : ''}</p><div class="row wrap">${makeBtns}</div></div>`;
   }
 
   const actions = `<button class="icon-btn" data-act="menu" aria-label="科目選單"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>`;
@@ -294,9 +307,20 @@ async function subject([id, t = 'notes', filter = ''], ctx) {
         if (tc) { const tm = await db.get('terms', tc.dataset.termCard); await db.put('cards', { subjectId: tm.subjectId, noteId: tm.noteId, q: `${tm.zh}${tm.en ? '（' + tm.en + '）' : ''} 是什麼？`, a: tm.def || '', ease: 2.5, interval: 0, reps: 0, lapses: 0, due: Date.now() }); toast('加成複習卡了'); return; }
         const mx = e.target.closest('[data-mistake]');
         if (mx) return editMistake(await db.get('mistakes', mx.dataset.mistake));
+        const sb = e.target.closest('[data-scope]');
+        if (sb) return editScope(s, sb.dataset.scope);
+        const hx = e.target.closest('[data-ho-exam]');
+        if (hx) {
+          if (!hasKey()) return toast(AI_MSG.nokey);
+          const ex = examsOf(await db.get('subjects', id)).find(x => x.id === hx.dataset.hoExam);
+          if (!ex) return;
+          const b = busy(`產生「${ex.name || '考試'}」考前講義…`);
+          try { await makeHandout(id, { exam: ex, inScope: hasScope(ex) ? n => inScope(ex, n) : null }); toast('講義好了'); } catch (err) { toast(err.message || '產生失敗'); } finally { b.done(); }
+          return;
+        }
         if (!a) return;
         const act = a.dataset.act;
-        if (act === 'exam') return editExam(s);
+        if (act === 'exam') return editExams(s, ctx);
         if (act === 'addBook') { const title = await promptBox('課本名稱'); if (title && title.trim()) { const b = await db.put('books', { subjectId: id, title: title.trim(), totalPages: 0, currentPage: 0 }); editBook(b); } }
         if (act === 'addTerm') { const zh = await promptBox('中文名詞'); if (!zh) return; const en = await promptBox('英文（可以空白）'); const def = await promptBox('解釋', '', { multiline: true }); await db.put('terms', { subjectId: id, zh, en: en || '', def: def || '' }); }
         if (act === 'exam-photo') captureExam(ctx);
@@ -332,14 +356,14 @@ function handoutHtml(s) {
 
 async function subjectMenu(s, ctx) {
   const v = await choose(s.name, [
-    { v: 'rename', label: '改名稱' }, { v: 'color', label: '換顏色' }, { v: 'exam', label: '考試日期' },
+    { v: 'rename', label: '改名稱' }, { v: 'color', label: '換顏色' }, { v: 'exam', label: '考試日期和範圍' },
     { v: 'merge', label: '合併到別的科目', sub: '兩個其實是同一科時用' }, { v: 'export', label: '匯出這科的筆記（文字檔）' },
     { v: 'del', label: '刪除這個科目', sub: '筆記會移到未分類，不會刪掉' }]);
   if (v === 'rename') { const n = await promptBox('科目名稱', s.name); if (n && n.trim()) await db.update('subjects', s.id, { name: n.trim(), aliases: [...new Set([...(s.aliases || []), s.name])] }); }
   if (v === 'color') {
     await sheet(`<h3>顏色</h3><div class="colors">${COLORS.map(c => `<button style="background:${c}" data-close="${c}"></button>`).join('')}</div>`).then(c => c && db.update('subjects', s.id, { color: c }));
   }
-  if (v === 'exam') editExam(s);
+  if (v === 'exam') editExams(s, ctx);
   if (v === 'merge') {
     const others = (await sortedSubjects()).filter(x => x.id !== s.id);
     if (!others.length) return toast('沒有別的科目可以合併');
@@ -371,16 +395,161 @@ async function exportSubjectText(s) {
   try { await exportFile(new Blob([txt], { type: 'text/plain' }), `${s.name}-讀書筆記-${ymd()}.txt`, 'text/plain'); } catch (e) { toast(e.message); }
 }
 
-async function editExam(s) {
-  await sheet(`<h3>${esc(s.name)} 考試日期</h3>
-    <label class="field"><span>日期</span><input class="inp" type="date" id="ex-d" value="${esc((s.exam && s.exam.date) || '')}"></label>
-    <label class="field"><span>名稱</span><input class="inp" id="ex-l" value="${esc((s.exam && s.exam.label) || '')}" placeholder="例如：期中考"></label>
-    <p class="hint">考前一個月起複習卡會排密一點，最後一週每天都會看到，考前 3 天這科的卡會全部再複習一次。</p>
-    <div class="row end">${s.exam ? '<button class="btn ghost" data-act="clear">清掉</button>' : ''}<button class="btn ghost" data-close="">取消</button><button class="btn primary" data-act="ok">存</button></div>`,
+// ================= 1.3：考試（一科可以有好幾次）和考試範圍 =================
+function examLine(s, e, notes) {
+  const d = daysTo(e.date);
+  return `<div class="li row-li exam-row"><span>${esc(e.name || '考試')} <small>${esc(e.date)}・${d == null ? '' : d < 0 ? '考完了' : d === 0 ? '今天' : `還有 ${d} 天`}・${hasScope(e) ? `範圍 ${scopeNotes(e, notes).length} 篇` : '整科'}</small></span><span class="row"><button class="btn ghost sm" data-ex-scope="${esc(e.id)}">範圍</button><button class="btn ghost sm" data-ex-edit="${esc(e.id)}">改</button></span></div>`;
+}
+
+async function editExams(s, ctx) {
+  s = (await db.get('subjects', s.id)) || s;
+  const list = examsOf(s);
+  const notes = (await db.all('notes')).filter(n => n.subjectId === s.id);
+  const v = await sheet(`<h3>${esc(s.name)} 的考試</h3>
+    ${list.length ? `<div class="list">${list.map(e => examLine(s, e, notes)).join('')}</div>` : '<p class="muted">還沒有考試。</p>'}
+    <p class="hint">同一科可以有好幾次考試（例如期中、期末），各自有名稱、日期和範圍。沒設範圍的考試用整科。</p>
+    <div class="row end"><button class="btn ghost" data-close="">關閉</button><button class="btn primary" data-close="add">＋ 新增考試</button></div>`,
     { onMount(el, close) {
-      el.querySelector('[data-act=ok]').onclick = async () => { const d = el.querySelector('#ex-d').value; if (!d) return toast('請選日期'); await db.update('subjects', s.id, { exam: { date: d, label: el.querySelector('#ex-l').value.trim() } }); close('ok'); };
-      const c = el.querySelector('[data-act=clear]'); if (c) c.onclick = async () => { await db.update('subjects', s.id, { exam: null }); close('ok'); };
+      el.addEventListener('click', e => {
+        const sc = e.target.closest('[data-ex-scope]'); if (sc) close('scope:' + sc.dataset.exScope);
+        const ed = e.target.closest('[data-ex-edit]'); if (ed) close('edit:' + ed.dataset.exEdit);
+      });
     } });
+  if (!v) return;
+  if (v === 'add') return editOneExam(s, null, ctx);
+  const [k, eid] = v.split(':');
+  if (k === 'scope') return editScope(s, eid);
+  if (k === 'edit') return editOneExam(s, list.find(e => e.id === eid) || null, ctx);
+}
+
+async function editOneExam(s, ex, ctx) {
+  const r = await sheet(`<h3>${ex ? '改考試' : `新增 ${esc(s.name)} 的考試`}</h3>
+    <label class="field"><span>名稱</span><input class="inp" id="ex-l" value="${esc((ex && ex.name) || '')}" placeholder="例如：期中考"></label>
+    <label class="field"><span>日期</span><input class="inp" type="date" id="ex-d" value="${esc((ex && ex.date) || '')}"></label>
+    <p class="hint">考前一個月起複習卡會排密一點，最後一週每天都會看到，考前 3 天會全部再複習一次。有設範圍的話，只有範圍內的卡這樣排，範圍外照平常排。</p>
+    <div class="row end">${ex ? '<button class="btn ghost danger-text" data-act="del">刪除這次考試</button>' : ''}<button class="btn ghost" data-close="">取消</button><button class="btn primary" data-act="ok">存</button></div>`,
+    { onMount(el, close) {
+      el.querySelector('[data-act=ok]').onclick = async () => {
+        const d = el.querySelector('#ex-d').value; if (!d) return toast('請選日期');
+        const name = el.querySelector('#ex-l').value.trim().slice(0, 30) || '考試';
+        if (ex) { await updateExam(s.id, ex.id, { name, date: d }); close('ok'); }
+        else close('new:' + await addExam(s.id, { name, date: d }));
+      };
+      const del = el.querySelector('[data-act=del]');
+      if (del) del.onclick = async () => { if (await confirmBox(`刪除「${ex.name || '考試'}」？範圍也會一起刪掉，筆記不會刪。`, { ok: '刪除', danger: true })) { await removeExam(s.id, ex.id); close('ok'); } };
+    } });
+  if (r && r.startsWith('new:')) {
+    const c = await choose('要現在設考試範圍嗎？', [{ v: 'scope', label: '設範圍', sub: '勾要考的筆記，或拍老師發的範圍通知' }, { v: 'all', label: '先用整科', sub: '之後到科目頁的考試列再設' }]);
+    if (c === 'scope') editScope(await db.get('subjects', s.id), r.slice(4));
+  }
+}
+
+/** 設考試範圍：勾筆記（全選、依標籤、依課本、依章節）或拍範圍通知（AI 讀完先勾好，確認了才存） */
+export async function editScope(s, examId) {
+  s = (await db.get('subjects', s.id)) || s;
+  const ex = examsOf(s).find(e => e.id === examId);
+  if (!ex) return toast('找不到這次考試');
+  const notes = (await db.all('notes')).filter(n => n.subjectId === s.id && n.status !== 'recording').sort((a, b) => (a.page || '').localeCompare(b.page || '', 'zh-Hant', { numeric: true }) || a.createdAt - b.createdAt);
+  const books = (await db.all('books')).filter(b => b.subjectId === s.id && notes.some(n => n.bookId === b.id));
+  const tagCount = new Map();
+  for (const n of notes) for (const t of n.tags || []) tagCount.set(t, (tagCount.get(t) || 0) + 1);
+  const tags = [...tagCount.entries()].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant', { numeric: true })).slice(0, 40);
+  const old = ex.scope || {};
+  const draft = { notes: Object.assign({}, old.notes || {}), tags: (old.tags || []).slice(), books: (old.books || []).slice(), text: old.text || '', imageIds: (old.imageIds || []).slice(), photoText: old.photoText || '', photoNote: old.photoNote || '' };
+  const fresh = [];
+  let unsure = new Set(), photoDate = '';
+  const saved = await sheet(`<h3>「${esc(ex.name || '考試')}」考試範圍 <small class="muted">${esc(ex.date)}</small></h3>
+    <p class="hint">勾要考的筆記（考卷也可以勾，錯題才會跟著進講義）。一篇都沒勾＝整科都考。</p>
+    <div class="row wrap"><button class="btn ghost sm" data-act="all">全選</button><button class="btn ghost sm" data-act="none">全不選</button><button class="btn ghost sm" data-act="cam">📷 拍範圍通知</button><button class="btn ghost sm" data-act="album">🖼️ 選照片或截圖</button></div>
+    ${tags.length ? `<div class="sc-group"><small class="muted">依標籤選（之後新的筆記有這個標籤也會算進來）</small><div class="chips wrap" id="sc-tags">${tags.map(([t, c]) => `<a href="#" data-tag="${esc(t)}">#${esc(t)} ${c}</a>`).join('')}</div></div>` : ''}
+    ${books.length ? `<div class="sc-group"><small class="muted">依課本選</small><div class="chips wrap" id="sc-books">${books.map(b => `<a href="#" data-bk="${esc(b.id)}">📘 ${esc(b.title)}</a>`).join('')}</div></div>` : ''}
+    <div class="sc-group"><small class="muted">依章節、頁碼或關鍵字選（例如：第 3～5 章、p.45-120）</small><div class="row"><input class="inp" id="sc-t" value="${esc(draft.text)}" placeholder="第 3～5 章"><button class="btn ghost" data-act="typed">勾起來</button></div></div>
+    <div id="sc-ai"></div>
+    <div class="sc-count" id="sc-n"></div>
+    <div class="list" id="sc-list"></div>
+    <div class="row end sc-foot">${hasScope(ex) ? '<button class="btn ghost" data-act="clear">改回整科</button>' : ''}<button class="btn ghost" data-close="">取消</button><button class="btn primary" data-act="save">存範圍</button></div>`,
+    { wide: true, onMount(el, close) {
+      const count = () => notes.filter(n => picked(draft, n)).length;
+      const drawList = () => {
+        el.querySelector('#sc-list').innerHTML = notes.length ? notes.map(n => `<label class="li check scope-row"><input type="checkbox" data-sn="${esc(n.id)}"${picked(draft, n) ? ' checked' : ''}><span>${KIND_ICON[n.kind] || '✏️'} ${esc(noteTitle(n))}${n.page ? ` <small class="pg">${esc(n.page)}</small>` : ''}</span><small>${unsure.has(n.id) && picked(draft, n) ? '⚠️ AI 不太確定，請看一下・' : ''}${(n.tags || []).length ? esc(n.tags.map(t => '#' + t).join(' ')) : ''}${n.summary ? '・' + esc(n.summary.slice(0, 40)) : ''}</small></label>`).join('') : '<p class="muted">這一科還沒有筆記。</p>';
+        el.querySelector('#sc-n').textContent = count() ? `勾了 ${count()} 篇` : '還沒勾，現在是整科';
+        $$('[data-tag]', el).forEach(a => a.classList.toggle('on', draft.tags.includes(a.dataset.tag)));
+        $$('[data-bk]', el).forEach(a => a.classList.toggle('on', draft.books.includes(a.dataset.bk)));
+      };
+      const drawAI = () => {
+        const box = el.querySelector('#sc-ai');
+        let h = '';
+        if (draft.photoText) h += `<div class="banner"><div><b>AI 讀到的範圍：${esc(draft.photoText)}</b><small>${unsure.size || fresh.length ? '已經照這個幫你勾好了，⚠️ 是 AI 不太確定的。看一下再按「存範圍」。' : '上次讀的範圍通知。'}${draft.photoNote ? esc(' 通知的其他說明：' + draft.photoNote) : ''}</small></div></div>`;
+        if (photoDate && photoDate !== ex.date) h += `<p class="small warn-text">通知上的考試日期是 ${esc(photoDate)}，跟這次考試設的 ${esc(ex.date)} 不一樣。<a href="#" data-act="usedate">改成 ${esc(photoDate)}</a></p>`;
+        if (draft.imageIds.length) h += `<div class="scope-photos">${draft.imageIds.map((id, i) => `<div class="sp"><img alt="" data-i="${i}"></div>`).join('')}</div>`;
+        box.innerHTML = h;
+        $$('img[data-i]', box).forEach(async im => { const u = await blobUrl(draft.imageIds[+im.dataset.i], db.getBlob); if (u) im.src = u; });
+      };
+      drawList(); drawAI();
+      const photo = async camera => {
+        if (!hasKey()) return toast('讀範圍通知要 Gemini 金鑰，可以先直接勾選');
+        if (!online()) return toast('讀範圍通知要網路，可以先直接勾選');
+        const files = await pickFiles({ accept: 'image/*', multiple: !camera, capture: camera });
+        if (!files.length) return;
+        const ids = [];
+        for (const f of files.slice(0, 6)) { try { const i = await saveImage(f); ids.push(i); fresh.push(i); } catch (err) { toast('有一張照片讀不到'); } }
+        if (!ids.length) return;
+        const b = busy('AI 讀範圍通知，對應到你的筆記…');
+        try {
+          const r = await readNotice(s, ex, ids, notes);
+          for (const n of notes) if (r.pick.has(n.id)) draft.notes[n.id] = 1; else if (draft.notes[n.id] === undefined) draft.notes[n.id] = 0;
+          unsure = r.unsure; photoDate = r.date;
+          Object.assign(draft, { imageIds: ids, photoText: r.text, photoNote: r.note });
+          drawList(); drawAI();
+          toast(`AI 勾了 ${r.pick.size} 篇，確認後按「存範圍」`);
+        } catch (err) { toast(err.message || '讀不出來'); }
+        finally { b.done(); }
+      };
+      el.addEventListener('click', async e => {
+        const tg = e.target.closest('[data-tag]');
+        if (tg) {
+          e.preventDefault();
+          const t = tg.dataset.tag, on = !draft.tags.includes(t);
+          draft.tags = on ? draft.tags.concat([t]) : draft.tags.filter(x => x !== t);
+          for (const n of notes) if ((n.tags || []).includes(t)) delete draft.notes[n.id];
+          return drawList();
+        }
+        const bk = e.target.closest('[data-bk]');
+        if (bk) {
+          e.preventDefault();
+          const id = bk.dataset.bk, on = !draft.books.includes(id);
+          draft.books = on ? draft.books.concat([id]) : draft.books.filter(x => x !== id);
+          for (const n of notes) if (n.bookId === id) delete draft.notes[n.id];
+          return drawList();
+        }
+        const a = e.target.closest('[data-act]'); if (!a) return;
+        const act = a.dataset.act;
+        if (act === 'all') { for (const n of notes) draft.notes[n.id] = 1; drawList(); }
+        if (act === 'none') { draft.notes = {}; for (const n of notes) draft.notes[n.id] = 0; draft.tags = []; draft.books = []; drawList(); }
+        if (act === 'typed') {
+          const t = el.querySelector('#sc-t').value.trim();
+          const hit = matchTyped(t, notes);
+          if (!hit) return toast('看不出章節或頁碼，可以寫「第 3～5 章」或「p.45-120」');
+          for (const n of hit) draft.notes[n.id] = 1;
+          draft.text = t; drawList();
+          toast(hit.length ? `勾了 ${hit.length} 篇對得上的` : '沒有筆記對得上，筆記的標題或標籤要寫章節才找得到');
+        }
+        if (act === 'cam') photo(true);
+        if (act === 'album') photo(false);
+        if (act === 'usedate') { e.preventDefault(); await updateExam(s.id, ex.id, { date: photoDate }); ex.date = photoDate; photoDate = ''; drawAI(); toast('考試日期改好了'); }
+        if (act === 'clear') { await setScope(s.id, ex.id, null); close('ok'); }
+        if (act === 'save') {
+          const n = count();
+          if (!n) { await setScope(s.id, ex.id, null); toast('一篇都沒勾，這次考試用整科'); }
+          else { await setScope(s.id, ex.id, { notes: draft.notes, tags: draft.tags, books: draft.books, text: draft.text, imageIds: draft.imageIds, photoText: draft.photoText, photoNote: draft.photoNote }); toast(`「${ex.name || '考試'}」範圍存好了，${n} 篇`); }
+          close('ok');
+        }
+      });
+      el.addEventListener('change', e => { const c = e.target.closest('[data-sn]'); if (c) { draft.notes[c.dataset.sn] = c.checked ? 1 : 0; el.querySelector('#sc-n').textContent = count() ? `勾了 ${count()} 篇` : '還沒勾，現在是整科'; } });
+    } });
+  // 沒存：這次拍的照片刪掉；存了但換了照片：舊的照片留給整理空間時刪
+  if (!saved || !draft.imageIds.some(i => fresh.includes(i))) for (const i of fresh) await db.delBlob(i);
+  else for (const i of fresh) if (!draft.imageIds.includes(i)) await db.delBlob(i);
 }
 
 async function editBook(b) {

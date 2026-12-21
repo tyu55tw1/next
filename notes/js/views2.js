@@ -27,7 +27,7 @@ async function review(args, ctx) {
   h += rows ? `<section class="card"><h2>各科</h2><div class="list">${rows}</div></section>` : empty('整理好的筆記會自動做出複習卡，也可以在筆記裡自己加。');
   const none = cards.filter(c => !c.subjectId).length;
   if (none) h += `<p class="hint">另外有 ${none} 張卡還沒分科目。</p>`;
-  h += `<section class="card"><h2>怎麼排的</h2><p class="small muted">記得的卡間隔會越拉越長（1 天、3 天、一週…），忘了的 10 分鐘後再出現。有設定考試日期的科目，考前會排得比較密，最後 3 天全部再看一次。</p></section>`;
+  h += `<section class="card"><h2>怎麼排的</h2><p class="small muted">記得的卡間隔會越拉越長（1 天、3 天、一週…），忘了的 10 分鐘後再出現。有設定考試日期的科目，考前會排得比較密，最後 3 天全部再看一次。有設考試範圍的考試，只有範圍內的卡這樣排，範圍外的照平常排。</p></section>`;
   return { title: '複習', html: h };
 }
 

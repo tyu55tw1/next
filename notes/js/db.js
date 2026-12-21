@@ -145,6 +145,7 @@ export async function compact() {
     (n.audioIds || []).forEach(i => used.add(i));
   }
   for (const m of await all('mistakes')) if (m.imageId) used.add(m.imageId);
+  for (const s of await all('subjects')) for (const e of s.exams || []) for (const i of (e && e.scope && e.scope.imageIds) || []) used.add(i);   // 1.3：考試範圍通知照片
   const keys = await blobKeys();
   const tmpOld = Date.now() - 2 * 864e5;
   for (const k of keys) {

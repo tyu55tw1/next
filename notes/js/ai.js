@@ -405,18 +405,23 @@ ${blocks}`;
 }
 
 // ---- 考前重點講義 ----
-export async function makeHandout(subjectId) {
+// 1.3：exam 有給就照那次考試做：講義標題寫考試名稱；inScope（筆記 → 在不在範圍）有給就只用範圍內的筆記、名詞、錯題
+export async function makeHandout(subjectId, { exam = null, inScope = null } = {}) {
   const s = await db.get('subjects', subjectId);
-  const notes = (await db.all('notes')).filter(n => n.subjectId === subjectId && n.status === 'done' && n.kind !== 'exam').sort((a, b) => a.createdAt - b.createdAt);
-  if (!notes.length) throw new AIError('bad', '這一科還沒有整理好的筆記');
+  const all = await db.all('notes');
+  const byId = new Map(all.map(n => [n.id, n]));
+  const keep = x => { if (!inScope || !x.noteId) return true; const n = byId.get(x.noteId); return !!n && inScope(n); };
+  const notes = all.filter(n => n.subjectId === subjectId && n.status === 'done' && n.kind !== 'exam' && (!inScope || inScope(n))).sort((a, b) => a.createdAt - b.createdAt);
+  if (!notes.length) throw new AIError('bad', inScope ? '這次考試的範圍裡還沒有整理好的筆記，可以到「考試範圍」多勾幾篇' : '這一科還沒有整理好的筆記');
   let src = notes.map(n => `《${n.title || '未命名'}》${n.page ? ' ' + n.page : ''}\n${n.summary || ''}\n${(n.points || []).map(p => (p.c === 'r' ? '★' : '・') + p.t).join('\n')}${n.body ? '\n我的筆記：' + stripMarks(n.body).slice(0, 1500) : ''}`).join('\n\n');
-  const terms = (await db.all('terms')).filter(t => t.subjectId === subjectId).slice(0, 80);
-  const wrong = (await db.all('mistakes')).filter(m => m.subjectId === subjectId && m.wrong).slice(0, 40);
+  const terms = (await db.all('terms')).filter(t => t.subjectId === subjectId && keep(t)).slice(0, 80);
+  const wrong = (await db.all('mistakes')).filter(m => m.subjectId === subjectId && m.wrong && keep(m)).slice(0, 40);
   if (terms.length) src += '\n\n名詞：\n' + terms.map(t => `${t.zh} ${t.en}：${t.def}`).join('\n');
   if (wrong.length) src += '\n\n學生答錯過的題目：\n' + wrong.map(m => `${m.q}（正解：${m.answer}）`).join('\n');
   if (src.length > 70000) src = src.slice(0, 70000);
-  const md = await callAI([{ text: `幫學生把「${s ? s.name : ''}」這一科的筆記整理成一份考前總複習講義，用 Markdown：
-# 一個標題
+  const ename = exam ? `${s ? s.name : ''} ${exam.name || '考試'}` : '';
+  const md = await callAI([{ text: `幫學生把「${s ? s.name : ''}」這一科${inScope ? '考試範圍內' : ''}的筆記整理成一份考前總複習講義，用 Markdown：
+# ${ename ? `標題一定要寫「${ename} 考前重點講義」` : '一個標題'}
 ## 依主題分章節，每章條列重點（最常考的前面加 ★）
 需要比較的東西用表格
 ## 常考陷阱
@@ -424,7 +429,7 @@ export async function makeHandout(subjectId) {
 ${wrong.length ? '## 錯題提醒（學生錯過的觀念）\n' : ''}只用下面的內容，不要加內容裡沒有的知識。
 
 ${src}` }], { maxTokens: 16000, temperature: 0.3, system: SYS });
-  await db.update('subjects', subjectId, { handout: { md, at: Date.now(), notes: notes.length } });
+  await db.update('subjects', subjectId, { handout: Object.assign({ md, at: Date.now(), notes: notes.length }, exam ? { examId: exam.id, examName: exam.name || '考試', scoped: !!inScope, scopeAt: (exam.scope && exam.scope.at) || 0 } : {}) });
   return md;
 }
 

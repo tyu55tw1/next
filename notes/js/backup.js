@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import { makeZip, readZip } from './zip.js';
 import { ymd } from './util.js';
+import { mergeSubjectExams, joinExams } from './exams.js';   // 1.3：一科多次考試
 
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/wav': 'wav', 'audio/ogg': 'ogg' };
 
@@ -63,6 +64,14 @@ export async function mergeData(data, { srcDev = '' } = {}) {
       const cur = await db.getRaw(s, r0.id);
       const r = s === 'notes' && srcDev && !r0.dev ? Object.assign({}, r0, { dev: srcDev }) : r0;
       if (!cur) { put.push(r); if (!r.deleted) res.added++; }
+      else if (s === 'subjects' && !r.deleted && !cur.deleted) {
+        // 1.3：科目的考試一筆一筆比新舊（不然一台改範圍、另一台改科目名稱，比較舊的那台會蓋掉範圍）
+        const [win, lose] = (r.updatedAt || 0) > (cur.updatedAt || 0) ? [r, cur] : [cur, r];
+        const m = mergeSubjectExams(win, lose);
+        if (m) { m.updatedAt = Math.max(r.updatedAt || 0, cur.updatedAt || 0) + 1; put.push(m); res.updated++; }
+        else if (win === r) { put.push(r); res.updated++; }
+        else res.same++;
+      }
       else if ((r.updatedAt || 0) > (cur.updatedAt || 0)) { put.push(r); res.updated++; }
       else res.same++;
     }
@@ -98,7 +107,8 @@ export async function mergeSubjects(fromId, toId) {
   const from = await db.get('subjects', fromId), to = await db.get('subjects', toId);
   if (from && to) {
     const patch = { aliases: [...new Set([...(to.aliases || []), from.name, ...(from.aliases || [])])] };
-    if (!to.exam && from.exam) patch.exam = from.exam;
+    if (Array.isArray(to.exams) || Array.isArray(from.exams)) Object.assign(patch, joinExams(to, from));   // 1.3：考試也合在一起
+    else if (!to.exam && from.exam) patch.exam = from.exam;
     if (!(to.schedule || []).length && (from.schedule || []).length) patch.schedule = from.schedule;
     await db.update('subjects', toId, patch);
   }
