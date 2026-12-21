@@ -1,5 +1,5 @@
 {
- "ver": "d6a150a6e674",
+ "ver": "97274c77c96c",
  "minShell": 1,
  "files": {
   "app.css": "9d77bce36566bd90356c3b7fe63e83c9dfe0d0c13941d7107266d33fc72e8ec8",
@@ -18,17 +18,17 @@
   "js/platform.js": "4126505ca97684dc5b602a63fd7fed90c4030deb8e5b8e660a84c3d23ef58a94",
   "js/record.js": "cf4dcd238168ce190de8ecd58ea87a97a3248a864a240120a0eaf66f63cea662",
   "js/srs.js": "7a1cfc07d5d08e9edf5912980eaa1c033d05772859c6dbb33524fd8edcadefac",
-  "js/sync-config.js": "4965f5d2f287df31cf1b159fa00f8281e7c818501c58ccdb26b98ee6e238cea0",
+  "js/sync-config.js": "b8bf513fbdf9fc944942c12cf34dad50da79f81504121a2270a09b50926ab760",
   "js/sync.js": "fca32c2085c3e578c93a6e24148b676518ec5fc15a7bf5c5b63912ad5122c4ea",
   "js/ui.js": "154d3286f85342a099208c6beb7d8a6d69296acde69dcfeee3cc40532876e298",
   "js/util.js": "418c890c1262d1b0f1e95bafbc976840eaf015d824c68c823494d3cefb316d5f",
-  "js/version.js": "b05384b19db3e4971ded892b90cf391aa753d8e86269f322b8cffa47911c3398",
+  "js/version.js": "22ae0b80b67e61e1e4d928ba2ff07c4f3e67d523edfa0d3af2d50cb55436bc9d",
   "js/views.js": "4e7b4da97a589c4d34dde7f7a526cfe992a5b8486b3accb419207eca3d811376",
   "js/views2.js": "90aabe51de0bfc111f2563787211a5f5bb8218d6f387d7907402ab0b5355db9e",
   "js/welcome.js": "91c7f2020a9a710f220b6c0679a9c5e5957c5e0cae9f81b3e934077caf68e997",
   "js/zip.js": "b865558de9b815b396533ef605d0682dac04bfa1f37d9bb09edfa246731cd4ba",
   "manifest.webmanifest": "60fee5a295c9c675c39fea69c7de21b1043f549245081e897e8448d0dbd07d13",
-  "sw.js": "3162aed3a4c40726fbe05fc3e2ca7d0a6acc8aff89b70c421164ecf22cc8f1c0",
+  "sw.js": "2c4f1a2002b805f7a3357859b98a631a45109ee7c51db5bde6c03a93a54ac6d7",
   "vendor/pdf.min.mjs": "44ec6f011027ee77791386b66c14876a5fc29e20bf0433c07c6726fff7212b72",
   "vendor/pdf.worker.min.mjs": "bd88805178a26c729db8c0107a5b630cb900ec070f4d8c7529a3e45530afd41d",
   "vendor/pdfjs-LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
