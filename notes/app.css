@@ -281,3 +281,19 @@ mark { color: inherit; border-radius: 4px; padding: 0 2px; }
   body.printing #print-area { display: block; }
   body.printing { background: #fff; color: #000; }
 }
+
+/* 1.1：匯入檔案沒收進來的清單 */
+.skip-list { margin: 0 0 12px; padding-left: 1.2em; max-height: 50vh; overflow-y: auto; }
+.skip-list li { margin: 6px 0; word-break: break-all; }
+.skip-list small { color: var(--sub); }
+/* 1.2：雲端自動備份清單 */
+.li.row-li { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; cursor: default; }
+.li.row-li span small { display: block; }
+/* 1.2：第一次打開的登入畫面（iPhone、iPad） */
+.welcome { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: calc(var(--top, 0px) + 24px) 20px calc(var(--bottom, 0px) + 24px); }
+.welcome-in { max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.welcome-in .field, .welcome-in .warn-line { text-align: left; }
+.welcome-icon { width: 84px; height: 84px; border-radius: 20px; margin: 0 auto; }
+.welcome-in h1 { margin: 0; font-size: 1.5em; }
+.welcome-in p { margin: 0; color: var(--sub); }
+.welcome-go { width: 100%; }

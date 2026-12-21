@@ -7,6 +7,9 @@ import { widgetData } from './srs.js';
 import { recoverRecordings } from './record.js';
 import { VIEWS, openCapture } from './views.js';
 import { VERSION } from './version.js';
+import { startSync, syncNow, onSync } from './sync.js';   // 1.2：雲端同步
+import { redirectResult } from './gdrive.js';
+import { shouldWelcome, showWelcome } from './welcome.js';
 
 const TABS = [
   { id: 'today', label: '今天', icon: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>' },
@@ -123,7 +126,7 @@ window.appBack = () => {
   return back();
 };
 window.appResume = () => { runQueue(); pushWidget(); rerender(); };
-window.appPause = () => { };
+window.appPause = () => { syncNow(); };   // 1.2：離開 App 前把剛寫的傳上去
 window.appTheme = () => applyTheme();
 window.setInsets = (t, r, b, l) => { const s = document.documentElement.style; s.setProperty('--it', t + 'px'); s.setProperty('--ir', r + 'px'); s.setProperty('--ib', b + 'px'); s.setProperty('--il', l + 'px'); };
 
@@ -146,7 +149,20 @@ document.addEventListener('click', e => {
   else go(route);
 });
 
+// 1.2：iPhone 自動換權杖會整頁轉去 Google 再回來，先記下在哪一頁，回來時打開同一頁
+window.__saveNav = () => sessionStorage.setItem('notes.nav', JSON.stringify({ tab, stacks, at: Date.now() }));
+function restoreNav() {
+  try {
+    const n = JSON.parse(sessionStorage.getItem('notes.nav') || 'null');
+    sessionStorage.removeItem('notes.nav');
+    if (!n || Date.now() - n.at > 5 * 60 * 1000 || !stacks[n.tab]) return;
+    for (const k of Object.keys(stacks)) if (Array.isArray(n.stacks[k]) && n.stacks[k][0] === k) stacks[k] = n.stacks[k].filter(r => typeof r === 'string').slice(0, 20);
+    tab = n.tab;
+  } catch (e) { }
+}
+
 async function start() {
+  restoreNav();
   document.body.classList.toggle('native', native);
   document.body.classList.toggle('ios', isIOS);
   $('#tabs').innerHTML = TABS.map(t => t.id === 'add'
@@ -159,6 +175,13 @@ async function start() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { runQueue(); rerender(); } });
   await render();
   await recoverRecordings();
+  // 1.2：雲端同步（有登入才會做事）。正在打字、錄音、畫註記時，iPhone 不會自動轉去 Google 換權杖
+  startSync({ busyNow: () => hasSheet() || !!document.querySelector('.annot') || document.body.classList.contains('busy') || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') });
+  window.addEventListener('sync-auth', e => { const d = e.detail || {}; toast(d.ok ? '已連上 Google 雲端硬碟，開始同步' : d.error || '登入沒有成功', 3500); rerender(); });
+  onSync(st => { if (!st.running || /^(settings|backup)/.test(top())) rerender(); });
+  if (redirectResult && !(redirectResult.ok && redirectResult.silent)) toast(redirectResult.ok ? '已連上 Google 雲端硬碟，開始同步' : redirectResult.error, 3500);
+  // 1.2：iPhone、iPad 第一次打開先用 Google 帳號登入（還沒加到主畫面時先教加到主畫面，因為 Safari 分頁和主畫面的資料是分開的）
+  if (!native && !(isIOS && !standalone) && (await shouldWelcome())) showWelcome({ error: redirectResult && !redirectResult.ok && !redirectResult.silent ? redirectResult.error : '' });
   runQueue();
   pushWidget();
   setTimeout(() => db.compact().catch(() => { }), 8000);
@@ -173,7 +196,7 @@ async function start() {
   // iPhone 還沒加到主畫面：第一次打開教一下
   if (isIOS && !standalone && !(await db.meta('iosTip'))) {
     db.setMeta('iosTip', 1);
-    sheet(`<h3>加到主畫面</h3><p class="sheet-msg">在 Safari 按下方的「分享」按鈕，選「加入主畫面」。之後從主畫面的「讀書筆記」打開，就像 App 一樣，資料也比較不會被清掉。</p><div class="row end"><button class="btn primary" data-close="">知道了</button></div>`);
+    sheet(`<h3>加到主畫面</h3><p class="sheet-msg">在 Safari 按下方的「分享」按鈕，選「加入主畫面」。之後從主畫面的「讀書筆記」打開，就像 App 一樣，資料也比較不會被清掉。打開後再用 Google 帳號登入（Safari 分頁和主畫面的資料是分開的，要在主畫面那個登入）。</p><div class="row end"><button class="btn primary" data-close="">知道了</button></div>`);
   }
   persist();
   console.log('讀書筆記 ' + VERSION);

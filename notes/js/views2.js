@@ -9,6 +9,8 @@ import { pickFiles } from './capture.js';
 import { subjectMap, sortedSubjects, chip, noteRow, noteTitle, busy, empty } from './ui.js';
 import { termRow, mistakeRow, editMistake, editCard } from './views.js';
 import { VERSION } from './version.js';
+import * as gd from './gdrive.js';
+import { syncNow, syncState, listBackups, previewRestore, applyRestore } from './sync.js';
 
 // ================= 複習 =================
 async function review(args, ctx) {
@@ -117,9 +119,9 @@ async function more(args, ctx) {
     ['search', '🔎', '搜尋', '照片讀出來的字也找得到'], ['ask', '💬', '問我的筆記', 'AI 只從你的筆記找答案，附出處'],
     ['mistakes', '📝', '錯題本', '考卷答錯的題目'], ['terms', '🔤', '專有名詞表', '中英對照，可以加成複習卡'],
     ['stats', '📊', '讀書統計', '每科讀多久、答對率、哪科最弱'], ['timer', '⏱️', '讀書計時', '番茄鐘、記錄課本讀到哪'],
-    ['backup', '💾', '備份和搬到另一支手機', 'Fold8 ⇄ iPhone'], ['settings', '⚙️', '設定', 'Gemini 金鑰、深色模式'],
+    ['backup', '💾', '備份和搬到另一支手機', '雲端自動備份、匯出匯入'], ['settings', '⚙️', '設定', '雲端同步、Gemini 金鑰、深色模式'],
   ];
-  return { title: '更多', html: `<div class="list menu">${items.map(([r, i, l, s]) => `<a class="li" data-go="${r}" href="#"><span>${i} ${l}</span><small>${s}</small></a>`).join('')}</div><p class="hint center">讀書筆記 ${esc(VERSION)}${native ? '（Android）' : ''}</p>` };
+  return { title: '更多', html: `<div class="list menu">${items.map(([r, i, l, s]) => `<a class="li" data-go="${r}" href="#"><span>${i} ${l}</span><small>${s}</small></a>`).join('')}</div><p class="hint center">讀書筆記 ${esc(VERSION)}${native ? '（Android）' : ''}${gd.status().signedIn ? '・已用 ' + esc(gd.status().email || 'Google 帳號') + ' 登入' : ''}</p>` };
 }
 
 // ================= 搜尋 =================
@@ -326,14 +328,28 @@ async function backup(args, ctx) {
   const est = await storageInfo();
   const notes = (await db.all('notes')).length;
   const where = native ? 'Fold8' : isIOS ? 'iPhone' : '這台';
+  // 1.2：雲端自動備份（有登入雲端同步才有）
+  const gs = gd.status();
+  const cloud = gd.available() && gs.signedIn && gs.state !== 'expired';
+  let cloudHtml;
+  if (cloud) {
+    const at = await db.meta('cloudBackupAt', 0);
+    cloudHtml = `<section class="card"><h2>雲端自動備份 <small>Google 雲端硬碟</small></h2>
+      <p class="small">每天第一次同步時自動存一份，留最近 7 天。${at ? `最近一份：${esc(fmtWhen(at))}` : '還沒有備份，同步一次就會有。'}</p>
+      <div id="bk-list"><p class="hint">按「看雲端備份」列出來。</p></div>
+      <div class="row wrap"><button class="btn" data-x="cloud-list">看雲端備份</button></div>
+      <p class="hint">同步會讓幾台裝置的筆記一樣，在一台刪掉，其他台也會刪。誤刪時，選刪掉前那天的備份按「找回」，那天還在、現在不見的筆記、科目、複習卡會放回來；現在還在的不會被蓋掉。</p></section>`;
+  } else {
+    cloudHtml = `<section class="card"><h2>雲端自動備份</h2><p class="small">到「設定 → 雲端同步」登入 Google，就會每天自動備份到你的雲端硬碟（留最近 7 天），也會自動同步到你的其他裝置，不用再自己匯出匯入。</p><button class="btn" data-go="settings">去設定</button></section>`;
+  }
   return {
     title: '備份和搬家',
-    html: `<section class="card"><h2>匯出備份</h2><p class="small">${last ? `上次匯出：${esc(fmtWhen(last))}` : '還沒匯出過'}・${notes} 篇筆記${est && est.usage ? `・用了 ${esc(fmtSize(est.usage))}` : ''}</p>
+    html: `${cloudHtml}<section class="card"><h2>匯出備份</h2><p class="small">${last ? `上次匯出：${esc(fmtWhen(last))}` : '還沒匯出過'}・${notes} 篇筆記${est && est.usage ? `・用了 ${esc(fmtSize(est.usage))}` : ''}</p>
         <div class="row wrap"><button class="btn primary" data-x="share-all">分享（含照片、錄音）</button><button class="btn" data-x="save-all">存到手機</button><button class="btn ghost" data-x="share-lite">不含照片（檔案小）</button></div>
-        <p class="hint">建議至少每週匯出一次，存到 Google 雲端硬碟或傳給自己的 LINE。超過 7 天沒匯出，首頁會提醒「該備份了」。</p></section>
+        <p class="hint">${cloud ? '有雲端自動備份了，這個是想另外留一份檔案時用。' : '建議至少每週匯出一次，存到 Google 雲端硬碟或傳給自己的 LINE。超過 7 天沒匯出，首頁會提醒「該備份了」。'}</p></section>
       <section class="card"><h2>從另一支手機匯入</h2><p class="small">選另一支手機匯出的備份檔（.zip）。會<b>合併</b>：兩邊都有的，留比較新的那份；只有一邊有的都留下來，不會蓋掉 ${where} 上新寫的。</p>
         <button class="btn" data-x="import">選備份檔匯入</button></section>
-      <section class="card"><h2>Fold8 和 iPhone 怎麼搬</h2><ol class="small">
+      <section class="card"><h2>沒有雲端同步時，Fold8 和 iPhone 怎麼搬</h2><ol class="small">
         <li>在 A 手機：這裡按「分享」→ 傳到 LINE（傳給自己）或 Google 雲端硬碟。</li>
         <li>在 B 手機：先把檔案存下來（LINE 長按檔案 → 儲存；iPhone 存到「檔案」App）。</li>
         <li>在 B 手機的讀書筆記：這裡按「選備份檔匯入」。</li></ol>
@@ -342,6 +358,28 @@ async function backup(args, ctx) {
       el.addEventListener('click', async e => {
         const b = e.target.closest('[data-x]'); if (!b) return;
         const x = b.dataset.x;
+        if (x === 'cloud-list') {
+          const box = el.querySelector('#bk-list');
+          box.innerHTML = '<p class="hint">讀取中…</p>';
+          try {
+            const list = await listBackups();
+            box.innerHTML = list.length ? `<div class="list">${list.map(k => `<div class="li row-li"><span>${esc(fmtDate(new Date(k.day + 'T12:00:00').getTime()))}・${k.notes} 篇筆記<small>${esc(k.name || '')}${k.size ? '・' + esc(fmtSize(k.size)) : ''}</small></span><button class="btn sm" data-x="restore" data-id="${esc(k.id)}" data-day="${esc(k.day)}">找回</button></div>`).join('')}</div>` : '<p class="hint">雲端還沒有備份，同步一次就會有。</p>';
+          } catch (err) { box.innerHTML = `<p class="hint">讀不到：${esc(err.message || '連不上')}</p>`; }
+          return;
+        }
+        if (x === 'restore') {
+          const bz = busy('讀取這天的備份…');
+          let pv;
+          try { pv = await previewRestore(b.dataset.id); } catch (err) { bz.done(); return toast(err.message || '讀不到這份備份', 4000); }
+          bz.done();
+          if (!pv.total) return toast('這天的備份裡沒有現在不見的東西', 3500);
+          const parts = [pv.notes && `${pv.notes} 篇筆記`, pv.subjects && `${pv.subjects} 個科目`, pv.cards && `${pv.cards} 張複習卡`].filter(Boolean).join('、') || `${pv.total} 筆資料`;
+          if (!(await confirmBox(`${b.dataset.day} 的備份裡，有 ${parts}現在不見了（被刪掉或這台沒有）。要找回來嗎？現在還在的筆記不會被改。`, { ok: '找回' }))) return;
+          await applyRestore(pv);
+          toast(`找回了 ${parts}，照片和錄音會跟著同步下來`, 4000);
+          ctx.go('today');
+          return;
+        }
         if (x === 'import') {
           const files = await pickFiles({ accept: '.zip,application/zip', multiple: false });
           if (!files.length) return;
@@ -370,9 +408,32 @@ async function settings(args, ctx) {
   const auto = await db.meta('autoAI', true);
   const theme = await db.meta('theme', 'auto');
   const fs = await db.meta('fontScale', 1);
+  // 1.2：雲端同步
+  const gs = gd.status();
+  const ss = syncState();
+  const lastOk = await db.meta('syncLastOk', 0);
+  const syncAudio = await db.meta('syncAudio', true);
+  let syncHtml = `<section class="card" id="sync-card"><h2>雲端同步 <small>你的 Google 雲端硬碟</small></h2>`;
+  if (!gd.available()) syncHtml += `<p class="small">${esc(gd.notAvailableReason())}</p>`;
+  else if (!gs.signedIn || gs.state === 'expired') {
+    const cid = gd.clientId();
+    syncHtml += `<p class="small">${gs.state === 'expired' ? '<b>Google 的登入過期了，請再登入一次。</b>這段時間寫的筆記都還在這台，登入後會自動補同步。' : '登入 Google 之後，Fold8、iPhone、iPad 的筆記會自動同步，每天也會自動備份一份到你的雲端硬碟。'}</p>
+      <label class="field"><span>Google 登入 ID（${native ? 'Android 類型' : '網頁應用程式類型'}）${gd.configClient() ? '<small>（程式裡已經設定好）</small>' : ''}</span><input class="inp" id="sy-client" autocomplete="off" spellcheck="false" value="${esc(cid)}" placeholder="123456789012-xxxx.apps.googleusercontent.com"></label>
+      <div class="row wrap"><button class="btn primary" id="sy-in">用 Google 登入</button></div>
+      <p class="hint">登入 ID 要先在你自己的 Google Cloud 申請（步驟在說明.md）。只會用到雲端硬碟裡這個 App 專用的隱藏資料夾，看不到你雲端硬碟裡的其他檔案。照片和錄音也會存上去，算在你雲端硬碟的空間裡。${native ? '登入會打開瀏覽器，登入完會自動回到 App。' : '登入時畫面會轉到 Google，登入完會自動回來。'}</p>`;
+  } else {
+    const devs = (ss.devices || []).slice().sort((a, b) => b.at - a.at);
+    syncHtml += `<p class="small">已連上 ${esc(gs.email || 'Google 雲端硬碟')}・${ss.running ? esc(ss.progress || '同步中…') : lastOk ? '上次同步 ' + esc(fmtWhen(lastOk)) : '還沒同步過'}</p>
+      ${ss.lastErr && !ss.running ? `<p class="warn-line">${esc(ss.lastErr)}</p>` : ''}
+      ${devs.length ? `<p class="small">同步的裝置：${devs.map(d => esc(d.name) + (d.me ? '（這台）' : '') + ' ' + esc(fmtWhen(d.at))).join('、')}</p>` : ''}
+      <label class="li check"><input type="checkbox" id="sy-audio"${syncAudio ? ' checked' : ''}><span>別台的上課錄音也下載到這台（關掉比較省空間和流量，錄音的文字一樣會同步）</span></label>
+      <div class="row wrap"><button class="btn primary" id="sy-now"${ss.running ? ' disabled' : ''}>立即同步</button>${gs.state === 'refresh' ? '<button class="btn" data-reconnect="1">重新連線雲端</button>' : ''}<button class="btn ghost danger-text" id="sy-out">這台登出</button></div>
+      <p class="hint">打開 App、寫完筆記、離開 App 時都會自動同步，沒網路時先存在這台，有網路再補。在一台刪掉的筆記，其他台也會刪；誤刪可以到「備份和搬家 → 雲端自動備份」找回。</p>`;
+  }
+  syncHtml += `</section>`;
   return {
     title: '設定',
-    html: `<section class="card"><h2>AI 整理（Gemini）</h2>
+    html: `${syncHtml}<section class="card"><h2>AI 整理（Gemini）</h2>
         <label class="li check"><input type="checkbox" id="st-auto"${auto ? ' checked' : ''}><span>拍好自動整理、分科目</span></label>
         <p class="warn-line">使用免費 Gemini 金鑰時，內容可能被 Google 用來改進產品。有個人資料（家人、工作、病歷）的照片或錄音不要用 AI 整理。</p>
         <label class="field"><span>Gemini API 金鑰 ${tail ? `<small>（已設定，末 4 碼 ${esc(tail)}）</small>` : '<small>（還沒設定）</small>'}</span><input class="inp" id="st-key" type="password" autocomplete="off" placeholder="${tail ? '要換新的才貼' : '貼上你的金鑰'}"></label>
@@ -384,9 +445,28 @@ async function settings(args, ctx) {
         <label class="field"><span>深色模式</span><select class="inp" id="st-theme"><option value="auto"${theme === 'auto' ? ' selected' : ''}>跟手機一樣</option><option value="light"${theme === 'light' ? ' selected' : ''}>淺色</option><option value="dark"${theme === 'dark' ? ' selected' : ''}>深色</option></select></label>
         <label class="field"><span>字的大小</span><select class="inp" id="st-fs">${[[0.9, '小'], [1, '標準'], [1.1, '大'], [1.2, '特大']].map(([v, l]) => `<option value="${v}"${+fs === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></section>
       <section class="card"><h2>關於</h2><p class="small">讀書筆記 ${esc(VERSION)}${native ? '・Android' : isIOS ? (standalone ? '・iPhone 主畫面' : '・iPhone Safari 分頁（建議加到主畫面再用）') : ''}</p>
-        <p class="small">資料都存在這支手機裡。要搬到另一支手機或防止遺失，請用「備份和搬家」。</p>
+        <p class="small">資料存在這支手機裡${gs.signedIn ? '，也同步到你的 Google 雲端硬碟' : '。要搬到另一支手機或防止遺失，請用「雲端同步」或「備份和搬家」'}。</p>
         <button class="btn ghost danger-text" id="st-wipe">清除這支手機上的所有資料</button></section>`,
     mount(el) {
+      // 1.2：雲端同步
+      const syIn = el.querySelector('#sy-in');
+      if (syIn) syIn.onclick = () => {
+        const v = el.querySelector('#sy-client').value.trim();
+        if (!gd.validClient(v)) return toast('登入 ID 的格式不對，應該像 123456-abc….apps.googleusercontent.com', 4000);
+        gd.setClientId(v === gd.configClient() ? '' : v);
+        const r = gd.signIn(v);
+        if (r !== 'ok') return toast(r, 4000);
+        if (native) toast('在瀏覽器登入 Google，登入完會回到 App', 4000);
+      };
+      const syNow = el.querySelector('#sy-now');
+      if (syNow) syNow.onclick = () => { syncNow(); ctx.render(); };
+      const syOut = el.querySelector('#sy-out');
+      if (syOut) syOut.onclick = async () => {
+        if (!(await confirmBox('這台登出雲端同步？這台的筆記會留著，雲端硬碟裡的也不會刪；只是這台之後不會自動同步。', { ok: '登出' }))) return;
+        gd.signOut(); await db.setMeta('syncSeen', {}); await db.setMeta('syncSig', ''); await db.setMeta('syncBackupDay', ''); toast('這台已登出'); ctx.render();
+      };
+      const syAudio = el.querySelector('#sy-audio');
+      if (syAudio) syAudio.onchange = async e => { await db.setMeta('syncAudio', e.target.checked); if (e.target.checked) syncNow(); };
       el.querySelector('#st-auto').onchange = async e => { await db.setMeta('autoAI', e.target.checked); if (e.target.checked) runQueue(); };
       el.querySelector('#st-save').onclick = async () => {
         const k = el.querySelector('#st-key').value.trim();
@@ -414,9 +494,10 @@ async function settings(args, ctx) {
       el.querySelector('#st-theme').onchange = async e => { await db.setMeta('theme', e.target.value); window.appTheme(); };
       el.querySelector('#st-fs').onchange = async e => { await db.setMeta('fontScale', +e.target.value); window.appTheme(); };
       el.querySelector('#st-wipe').onclick = async () => {
-        if (!(await confirmBox('這支手機上的筆記、照片、錄音、複習卡全部刪掉，不能復原。建議先匯出備份。', { ok: '下一步', danger: true }))) return;
+        if (!(await confirmBox(gs.signedIn ? '這支手機上的筆記、照片、錄音、複習卡全部刪掉。這台會先登出雲端同步，雲端硬碟和其他裝置上的筆記不會被刪；之後再登入，筆記會同步回來。' : '這支手機上的筆記、照片、錄音、複習卡全部刪掉，不能復原。建議先匯出備份。', { ok: '下一步', danger: true }))) return;
         const w = await promptBox('確定要全部刪除，請打「刪除」兩個字');
         if (w !== '刪除') return toast('沒有刪除');
+        gd.signOut();   // 1.2：清除不會變成「在雲端刪除」，先登出，免得馬上又同步回來
         await db.wipe(); toast('已清除'); ctx.go('today');
       };
     },

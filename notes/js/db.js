@@ -33,6 +33,13 @@ async function tx(store, mode, fn) {
   });
 }
 
+// 1.2：每台裝置一個代號（雲端同步用：每台寫自己的同步檔；筆記記得是哪台建的，AI 整理只在那台做，不會兩台重複整理）
+export function deviceId() {
+  let d = localStorage.getItem('notes.deviceId');
+  if (!d) { d = uid('d'); localStorage.setItem('notes.deviceId', d); }
+  return d;
+}
+
 export function uid(p = '') {
   const a = crypto.getRandomValues(new Uint8Array(9));
   return p + Date.now().toString(36) + Array.from(a, b => (b % 36).toString(36)).join('');
@@ -66,6 +73,7 @@ function emit(s) {
 export async function put(s, obj, { keepTime = false } = {}) {
   if (!obj.id) obj.id = uid(s[0]);
   if (!keepTime) obj.updatedAt = Date.now();
+  if (s === 'notes' && !obj.createdAt && !obj.dev) obj.dev = deviceId();
   if (!obj.createdAt) obj.createdAt = obj.updatedAt || Date.now();
   await tx(s, 'readwrite', st => req(st.put(obj)));
   (await load(s)).set(obj.id, obj);
@@ -106,7 +114,7 @@ export async function blobMeta() {
   return new Promise((res, rej) => {
     const out = [];
     const c = d.transaction('blobs').objectStore('blobs').openCursor();
-    c.onsuccess = () => { const cur = c.result; if (!cur) return res(out); const v = cur.value; out.push({ id: v.id, type: v.type, size: v.size, w: v.w, h: v.h }); cur.continue(); };
+    c.onsuccess = () => { const cur = c.result; if (!cur) return res(out); const v = cur.value; out.push({ id: v.id, type: v.type, size: v.size, w: v.w, h: v.h, u: v.updatedAt || 0 }); cur.continue(); };
     c.onerror = () => rej(c.error);
   });
 }

@@ -164,6 +164,7 @@ async function toWavParts(blob, maxSec) {
   for (let i = 0; i < data.length; i += per) parts.push(wav(data.subarray(i, i + per), rate));
   return parts;
 }
+export { wav as pcmToWav };   // 1.1：匯入的錄音檔切段也用這個
 function wav(f32, rate) {
   const b = new ArrayBuffer(44 + f32.length * 2), v = new DataView(b);
   const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
@@ -199,7 +200,7 @@ async function apply(note, r) {
   if (!note.titleLocked && r.title) patch.title = String(r.title).slice(0, 60);
   if (r.page && !note.page) patch.page = String(r.page).slice(0, 20);
   if (r.kind && !note.kindLocked && ['class', 'textbook', 'handout', 'lecture', 'other'].includes(r.kind) && !['lecture', 'pdf'].includes(note.kind)) patch.kind = r.kind;
-  if (typeof r.text === 'string' && r.text.trim() && !(note.segTexts || []).length && !(note.pageTexts || []).some(Boolean)) patch.text = r.text.trim();
+  if (typeof r.text === 'string' && r.text.trim() && !note.textLocked && !(note.segTexts || []).length && !(note.pageTexts || []).some(Boolean)) patch.text = r.text.trim();
   patch.summary = String(r.summary || '').trim();
   patch.points = (Array.isArray(r.points) ? r.points : []).filter(p => p && p.t).slice(0, 20).map(p => ({ t: String(p.t), c: 'rygb'.includes(p.c) && p.c ? p.c : 'y' }));
   const tags = new Set(note.tags || []);
@@ -280,12 +281,14 @@ export async function organize(noteId) {
       note = await db.update('notes', noteId, { segTexts: segTexts.slice(), progress: `錄音轉文字 ${i + 1}/${segs.length}` });
     }
     const imgs = note.imageIds || [];
-    const pdfChars = (note.pageTexts || []).join('').replace(/\s/g, '').length;
+    // 1.1：匯入的 Word／PowerPoint／純文字檔，檔案裡的字在 note.text（textLocked），也算進「已經有的文字」
+    const fileText = note.textLocked ? (note.text || '') : '';
+    const pdfChars = ((note.pageTexts || []).join('') + fileText).replace(/\s/g, '').length;
     const ctx = await subjectContext(note);
     let r;
     if (!segs.length && imgs.length && imgs.length <= 4 && pdfChars < 80 * imgs.length) {
       // 2a. 照片 4 張以內：一次送照片，順便抄文字
-      const parts = [{ text: `${ctx}\n\n整理下面的照片（學生拍的筆記、課本或講義）。${ORG_SCHEMA}\n另外加一個欄位 "text"：照片裡的全部文字，照原本順序完整抄下來（表格用 Markdown 表格）。` }];
+      const parts = [{ text: `${ctx}\n\n整理下面的照片（學生拍的筆記、課本或講義）。${ORG_SCHEMA}\n另外加一個欄位 "text"：照片裡的全部文字，照原本順序完整抄下來（表格用 Markdown 表格）。${fileText.trim() ? `\n\n這份檔案裡另外還有這些文字（照片是檔案裡的圖，[圖 N] 是第 N 張）：\n${fileText.slice(0, 20000)}` : ''}` }];
       for (const id of imgs) { const p = await imgPart(id); if (p) parts.push(p); }
       if (parts.length === 1) throw new AIError('bad', '照片不在這支手機，整理不了');
       r = parseJSON(await callAI(parts, { json: true, maxTokens: 16000, system: SYS }));
@@ -299,11 +302,11 @@ export async function organize(noteId) {
           note = await db.update('notes', noteId, { imgTexts: imgTexts.slice(), progress: `抄文字 ${Math.min(i + 4, imgs.length)}/${imgs.length} 張` });
         }
       }
-      let text = noteText(note) || note.text || stripMarks(note.body || '');
+      let text = fileText.trim() ? [fileText, noteText(note)].filter(Boolean).join('\n\n') : (noteText(note) || note.text || stripMarks(note.body || ''));
       if (!text.trim()) throw new AIError('bad', '這篇沒有內容可以整理');
       if (text.length > 60000) text = text.slice(0, 60000);
-      r = parseJSON(await callAI([{ text: `${ctx}\n\n整理下面這份${segs.length ? '上課錄音的逐字稿' : '講義／筆記的文字'}。${ORG_SCHEMA}\n\n內容：\n${text}` }], { json: true, maxTokens: 12000, system: SYS }));
-      if (segs.length || note.imgTexts) r.text = '';
+      r = parseJSON(await callAI([{ text: `${ctx}\n\n整理下面這份${segs.length ? '上課錄音的逐字稿' : note.source === 'pptx' ? '上課投影片的文字（[圖 N] 是第 N 張圖）' : note.source === 'docx' ? '講義／筆記的文字（[圖 N] 是第 N 張圖）' : '講義／筆記的文字'}。${ORG_SCHEMA}\n\n內容：\n${text}` }], { json: true, maxTokens: 12000, system: SYS }));
+      if (segs.length || note.imgTexts || note.textLocked) r.text = '';
     }
     await apply(note, r);
     await db.update('notes', noteId, { progress: '' });
@@ -322,6 +325,18 @@ export function onQueue(fn) { qListeners.add(fn); }
 export function queueState() { return { running, stopReason }; }
 function qEmit() { qListeners.forEach(f => f({ running, stopReason })); }
 
+// 1.2：雲端同步後，別台建的筆記也會出現在這台。整理只由建的那台做（不會兩台重複送 Gemini）；
+// 那台超過 3 小時都沒整理（例如沒金鑰、沒開），而且照片／錄音這台都有，才由這台接手。
+async function mine(n) {
+  const me = db.deviceId();
+  if (!n.dev || n.dev === me) return true;
+  if (Date.now() - (n.updatedAt || 0) < 3 * 3600e3) return false;
+  const ids = (n.imageIds || []).concat(n.audioIds || []);
+  for (const id of ids) if (!(await db.hasBlob(id))) return false;
+  await db.update('notes', n.id, { dev: me });
+  return true;
+}
+
 export async function runQueue() {
   if (running) return;
   if (!(await db.meta('autoAI', true))) { stopReason = ''; return; }
@@ -330,9 +345,11 @@ export async function runQueue() {
   running = true; stopReason = ''; qEmit();
   try {
     for (let guard = 0; guard < 500; guard++) {
-      const list = (await db.all('notes')).filter(n => n.status === 'pending' && (n.tries || 0) < 6).sort((a, b) => a.createdAt - b.createdAt);
-      if (!list.length) break;
-      try { await organize(list[0].id); }
+      const all = (await db.all('notes')).filter(n => n.status === 'pending' && (n.tries || 0) < 6).sort((a, b) => a.createdAt - b.createdAt);
+      let next = null;
+      for (const n of all) if (await mine(n)) { next = n; break; }
+      if (!next) break;
+      try { await organize(next.id); }
       catch (e) {
         if (['nokey', 'offline', 'quota', 'network', 'key', 'model'].includes(e.code)) { stopReason = e.code; break; }
       }

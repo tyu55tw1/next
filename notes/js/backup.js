@@ -36,28 +36,8 @@ export async function importBackup(file, onProgress) {
   if (!dj) throw new Error('這不是讀書筆記的備份檔');
   const data = JSON.parse(await dj.text());
   if (data.app !== 'readingNotes') throw new Error('這不是讀書筆記的備份檔');
-  const res = { added: 0, updated: 0, same: 0, blobs: 0 };
-  for (const s of db.SYNC_STORES) {
-    const list = (data.stores && data.stores[s]) || [];
-    const put = [];
-    for (const r of list) {
-      if (!r || !r.id) continue;
-      const cur = await db.getRaw(s, r.id);
-      if (!cur) { put.push(r); if (!r.deleted) res.added++; }
-      else if ((r.updatedAt || 0) > (cur.updatedAt || 0)) { put.push(r); res.updated++; }
-      else res.same++;
-    }
-    await db.putMany(s, put);
-  }
-  // 兩支手機各自建了同名的科目 → 合成一個
-  await mergeDuplicateSubjects();
-  const corr = (data.meta && data.meta.corrections) || [];
-  if (corr.length) {
-    const mine = await db.meta('corrections', []);
-    const key = c => c.title + '|' + c.right;
-    const seen = new Set(mine.map(key));
-    await db.setMeta('corrections', mine.concat(corr.filter(c => !seen.has(key(c)))).slice(-40));
-  }
+  const res = await mergeData(data);
+  res.blobs = 0;
   const blobs = data.blobs || [];
   for (let i = 0; i < blobs.length; i++) {
     const b = blobs[i];
@@ -69,6 +49,44 @@ export async function importBackup(file, onProgress) {
     if (onProgress) onProgress((i + 1) / blobs.length);
   }
   return res;
+}
+
+/** 合併資料（備份檔匯入、1.2 雲端同步都用這個）：比 updatedAt，新的贏；刪除記號也會合過來。
+ *  srcDev：同步檔是哪台的（舊筆記沒有記是哪台建的，就當成那台的，AI 整理留給那台做） */
+export async function mergeData(data, { srcDev = '' } = {}) {
+  const res = { added: 0, updated: 0, same: 0 };
+  for (const s of db.SYNC_STORES) {
+    const list = (data.stores && data.stores[s]) || [];
+    const put = [];
+    for (const r0 of list) {
+      if (!r0 || !r0.id) continue;
+      const cur = await db.getRaw(s, r0.id);
+      const r = s === 'notes' && srcDev && !r0.dev ? Object.assign({}, r0, { dev: srcDev }) : r0;
+      if (!cur) { put.push(r); if (!r.deleted) res.added++; }
+      else if ((r.updatedAt || 0) > (cur.updatedAt || 0)) { put.push(r); res.updated++; }
+      else res.same++;
+    }
+    await db.putMany(s, put);
+  }
+  // 兩支手機各自建了同名的科目 → 合成一個
+  if (res.added || res.updated) await mergeDuplicateSubjects();
+  const corr = (data.meta && data.meta.corrections) || [];
+  if (corr.length) {
+    const mine = await db.meta('corrections', []);
+    const key = c => c.title + '|' + c.right;
+    const seen = new Set(mine.map(key));
+    const add = corr.filter(c => !seen.has(key(c)));
+    if (add.length) await db.setMeta('corrections', mine.concat(add).slice(-40));
+  }
+  return res;
+}
+
+/** 1.2：目前全部的資料（不含照片），雲端同步檔、每天的雲端備份用 */
+export async function dataSnapshot(extra = {}) {
+  const data = Object.assign({ app: 'readingNotes', format: 1, at: Date.now(), stores: {} }, extra);
+  for (const s of db.SYNC_STORES) data.stores[s] = await db.all(s, true);
+  data.meta = { corrections: await db.meta('corrections', []) };
+  return data;
 }
 
 export async function mergeSubjects(fromId, toId) {

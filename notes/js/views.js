@@ -6,10 +6,13 @@ import { runQueue, queueState, organize, readTimetable, makeHandout, ensureSubje
 import { todayQueue, examDays } from './srs.js';
 import { pickFiles, addPhotos, importPdf, blankNote, saveImage } from './capture.js';
 import { openRecorder, recordingSupported } from './record.js';
+import { importFiles, IMPORT_ACCEPT } from './importfiles.js';
 import { openAnnotator } from './annotate.js';
 import { mergeSubjects } from './backup.js';
 import { KIND, KIND_ICON, subjectMap, sortedSubjects, chip, statusBadge, noteRow, noteTitle, pickSubject, moveNote, busy, empty } from './ui.js';
 import { VIEWS2 } from './views2.js';
+import * as gd from './gdrive.js';
+import { syncState } from './sync.js';
 
 // ================= 今天 =================
 async function today(args, ctx) {
@@ -21,10 +24,16 @@ async function today(args, ctx) {
   const st = queueState();
   const exams = [...subj.values()].map(s => ({ s, d: examDays(s) })).filter(x => x.d != null && x.d <= 60).sort((a, b) => a.d - b.d);
   const last = await db.meta('lastBackup', 0);
-  const needBackup = notes.length > 0 && Date.now() - (last || 0) > 7 * 864e5;
+  // 1.2：有登入雲端同步時，每天會自動備份到雲端硬碟，就不用提醒「該備份了」；改成同步出問題才提醒
+  const gs = gd.status();
+  const cloud = gd.available() && gs.signedIn;
+  const cloudAt = await db.meta('cloudBackupAt', 0);
+  const needBackup = !cloud && notes.length > 0 && Date.now() - (last || 0) > 7 * 864e5;
   const d = new Date();
   let h = `<div class="hello"><b>${d.getMonth() + 1} 月 ${d.getDate()} 日</b> ${'日一二三四五六'[d.getDay()] ? '星期' + '日一二三四五六'[d.getDay()] : ''}</div>`;
 
+  if (cloud && (gs.state === 'expired' || (gs.state === 'refresh' && !syncState().running))) h += `<div class="banner warn"><div><b>雲端同步暫停了</b><small>${gs.state === 'expired' ? 'Google 要你再確認一次登入。' : '跟 Google 的連線過期了。'}筆記照常可以寫，先存在這台，連上後會自動補同步。</small></div><button class="btn sm" data-reconnect="1">重新連線雲端</button></div>`;
+  else if (cloud && notes.length > 0 && Date.now() - (cloudAt || 0) > 3 * 864e5 && (await db.meta('syncSince', 0)) > 0 && Date.now() - (await db.meta('syncSince', 0)) > 864e5) h += `<div class="banner warn"><div><b>雲端自動備份停了</b><small>${cloudAt ? `最後一次是 ${esc(fmtDate(cloudAt))}` : '還沒成功備份過'}。${esc(syncState().lastErr || '打開 App 有網路時會自動備份。')}</small></div><button class="btn sm" data-go="settings">看看</button></div>`;
   if (needBackup) h += `<div class="banner warn"><div><b>該備份了</b><small>${last ? `上次匯出備份是 ${esc(fmtDate(last))}` : '還沒有匯出過備份'}，超過 7 天了。手機重灌或網頁資料被清掉時，備份檔可以救回來。</small></div><button class="btn sm" data-go="backup">去備份</button></div>`;
   if (waiting.length && st.stopReason && AI_MSG[st.stopReason]) h += `<div class="banner"><div><b>${waiting.length} 篇等著整理</b><small>${esc(AI_MSG[st.stopReason])}</small></div>${st.stopReason === 'nokey' || st.stopReason === 'key' || st.stopReason === 'model' ? '<button class="btn sm" data-go="settings">去設定</button>' : ''}</div>`;
 
@@ -76,6 +85,7 @@ export async function openCapture(ctx) {
     <button data-close="cam"><span>📷</span>拍照<small>筆記、課本、講義</small></button>
     <button data-close="album"><span>🖼️</span>從相簿選<small>可以一次選很多張</small></button>
     <button data-close="pdf"><span>📄</span>匯入 PDF 講義<small>老師給的 PDF</small></button>
+    <button data-close="files"><span>📂</span>匯入檔案<small>PDF、Word、PPT、文字、錄音檔，可以一次選很多個</small></button>
     <button data-close="rec"${recordingSupported() ? '' : ' disabled'}><span>🎙️</span>上課錄音<small>轉成文字和重點</small></button>
     <button data-close="exam"><span>📝</span>拍考卷<small>錯題自動進錯題本</small></button>
     <button data-close="timetable"><span>🗓️</span>拍課表<small>一次建好這學期的科目</small></button>
@@ -84,6 +94,7 @@ export async function openCapture(ctx) {
   if (v === 'cam') capturePhotos(ctx, { camera: true });
   if (v === 'album') capturePhotos(ctx, {});
   if (v === 'pdf') capturePdf(ctx);
+  if (v === 'files') captureFiles(ctx);
   if (v === 'rec') openRecorder(await sortedSubjects());
   if (v === 'exam') captureExam(ctx);
   if (v === 'timetable') captureTimetable(ctx);
@@ -126,6 +137,26 @@ async function capturePdf(ctx) {
     toast('PDF 收好了，會自動整理');
     ctx.go('note/' + n.id);
   } catch (e) { b.done(); toast('PDF 打不開：' + (e.message || '')); }
+}
+
+// 1.1：匯入檔案（一次多選）
+async function captureFiles(ctx) {
+  const files = await pickFiles({ accept: IMPORT_ACCEPT, multiple: true });
+  if (!files.length) return;
+  const b = busy('匯入檔案…');
+  let r;
+  try { r = await importFiles(files, { subjectId: currentSubject(ctx), onProgress: m => b.set(m) }); }
+  finally { b.done(); }
+  const { notes, skipped } = r;
+  const after = hasKey() ? (online() ? '正在整理' : '有網路時會自動整理') : '設定 Gemini 金鑰後會自動整理';
+  if (skipped.length) {
+    await sheet(`<h3>${notes.length ? `收好 ${notes.length} 個檔案，${esc(after)}` : '沒有收到檔案'}</h3>
+      <p>${skipped.length} 個沒有收進來：</p>
+      <ul class="skip-list">${skipped.map(x => `<li><b>${esc(x.name)}</b><br><small>${esc(x.why)}</small></li>`).join('')}</ul>
+      <div class="row end"><button class="btn primary" data-close="">知道了</button></div>`);
+  } else if (notes.length) toast(`收好 ${notes.length} 個檔案，${after}`);
+  if (notes.length === 1) ctx.go('note/' + notes[0].id);
+  else if (notes.length) ctx.go('today');
 }
 
 async function captureExam(ctx) {
@@ -409,7 +440,7 @@ async function note([id], ctx) {
   h += `<section class="card"><h2>複習卡 <small>${cards.length} 張</small></h2>${cards.map(c => `<button class="li qa" data-card="${esc(c.id)}"><span>${esc(c.q)}</span><small>${esc(c.a)}</small></button>`).join('')}<button class="btn ghost sm" data-act="addCard">＋ 加一張</button></section>`;
   const raw = (n.segTexts || []).join('\n\n') || n.text || (n.imgTexts || []).join('\n\n') || (n.pageTexts || []).map((t, i) => t ? `--- 第 ${i + 1} 頁 ---\n${t}` : '').filter(Boolean).join('\n\n');
   if ((n.audioIds || []).length) h += `<section class="card"><h2>錄音 <small>${n.audioIds.length} 段</small></h2>${n.audioIds.map((a, i) => `<div class="audio"><span>第 ${i + 1} 段</span><audio controls preload="none" data-audio="${esc(a)}"></audio></div>`).join('')}</section>`;
-  if (raw) h += `<details class="card raw"><summary>${n.kind === 'lecture' ? '逐字稿' : '原文（照片裡的字）'}</summary><pre>${esc(raw)}</pre></details>`;
+  if (raw) h += `<details class="card raw"><summary>${n.kind === 'lecture' ? '逐字稿' : n.textLocked ? '原文（檔案裡的字）' : '原文（照片裡的字）'}</summary><pre>${esc(raw)}</pre></details>`;
 
   const actions = `<button class="icon-btn" data-act="nmenu" aria-label="筆記選單"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>`;
   return {

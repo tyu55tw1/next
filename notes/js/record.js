@@ -18,7 +18,8 @@ export function recordingSupported() { return !!(navigator.mediaDevices && navig
 
 /** App 打開時：上次錄到一半被關掉的，把已經存的段落交去整理 */
 export async function recoverRecordings() {
-  const list = (await db.all('notes')).filter(n => n.status === 'recording' && Date.now() - (n.updatedAt || 0) > 60000);
+  const me = db.deviceId();   // 1.2：別台正在錄的（同步過來的）不要動
+  const list = (await db.all('notes')).filter(n => n.status === 'recording' && (!n.dev || n.dev === me) && Date.now() - (n.updatedAt || 0) > 60000);
   for (const n of list) await db.update('notes', n.id, { status: (n.audioIds || []).length ? 'pending' : 'error', error: (n.audioIds || []).length ? '' : '錄音沒有存到', recNote: '錄音中途被關掉，已保存前面錄好的部分' });
   if (list.length) runQueue();
 }

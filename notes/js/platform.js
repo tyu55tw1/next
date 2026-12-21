@@ -11,6 +11,7 @@ let seq = 0;
 const waits = new Map();
 window.__cb = (id, v) => { const w = waits.get(id); if (w) { waits.delete(id); w(v); } };
 function call(fn) { return new Promise(res => { const id = 'c' + (++seq); waits.set(id, res); fn(id); }); }
+export { call as bridgeCall };   // 1.2：雲端同步（gdrive.js）也用
 
 const KEY = 'notes.geminiKey';   // 這個 App 專用的名稱，不跟同網址的其他 App 共用
 export function keyTail() {
