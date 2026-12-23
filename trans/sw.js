@@ -1,5 +1,5 @@
 // iPhone／瀏覽器版：有網路就抓最新的（最多等 3 秒），沒網路用存好的，所以沒網路也能打開複習單字。改版時 VERSION 跟著改（tools/release.mjs）。
-const VERSION = '1.0.2';
+const VERSION = '1.1';
 const CACHE = 'trans-' + VERSION;
 const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'js/main.js', 'js/core.js', 'js/device.js', 'js/version.js'];
 

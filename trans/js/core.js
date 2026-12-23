@@ -1,22 +1,22 @@
 // 語言、給 Gemini 的指令、複習排程。純計算、不碰畫面，電腦上用 node tools/test.mjs 直接測。
 export const LANGS = {
-  zh: { n: '中文', e: 'Traditional Chinese as used in Taiwan', tts: 'zh-TW', mm: 'zh-TW', tap: '按一下說話', hear: '正在聽…', wait: '翻譯中…' },
-  en: { n: '英文', e: 'English', tts: 'en-US', mm: 'en', tap: 'Tap to speak', hear: 'Listening…', wait: 'Translating…' },
-  ja: { n: '日文', e: 'Japanese', tts: 'ja-JP', mm: 'ja', tap: 'タップして話す', hear: '聞いています…', wait: '翻訳中…' },
-  ko: { n: '韓文', e: 'Korean', tts: 'ko-KR', mm: 'ko', tap: '눌러서 말하기', hear: '듣고 있어요…', wait: '번역 중…' },
-  vi: { n: '越南文', e: 'Vietnamese', tts: 'vi-VN', mm: 'vi', tap: 'Nhấn để nói', hear: 'Đang nghe…', wait: 'Đang dịch…' },
-  th: { n: '泰文', e: 'Thai', tts: 'th-TH', mm: 'th', tap: 'แตะเพื่อพูด', hear: 'กำลังฟัง…', wait: 'กำลังแปล…' },
-  id: { n: '印尼文', e: 'Indonesian', tts: 'id-ID', mm: 'id', tap: 'Ketuk untuk bicara', hear: 'Mendengarkan…', wait: 'Menerjemahkan…' },
-  ms: { n: '馬來文', e: 'Malay', tts: 'ms-MY', mm: 'ms', tap: 'Ketik untuk bercakap', hear: 'Mendengar…', wait: 'Menterjemah…' },
-  tl: { n: '菲律賓文', e: 'Filipino (Tagalog)', tts: 'fil-PH', mm: 'tl', tap: 'I-tap para magsalita', hear: 'Nakikinig…', wait: 'Nagsasalin…' },
-  es: { n: '西班牙文', e: 'Spanish', tts: 'es-ES', mm: 'es', tap: 'Toca para hablar', hear: 'Escuchando…', wait: 'Traduciendo…' },
-  fr: { n: '法文', e: 'French', tts: 'fr-FR', mm: 'fr', tap: 'Touchez pour parler', hear: "J'écoute…", wait: 'Traduction…' },
-  de: { n: '德文', e: 'German', tts: 'de-DE', mm: 'de', tap: 'Zum Sprechen tippen', hear: 'Ich höre zu…', wait: 'Übersetze…' },
-  it: { n: '義大利文', e: 'Italian', tts: 'it-IT', mm: 'it', tap: 'Tocca per parlare', hear: 'In ascolto…', wait: 'Traduzione…' },
-  pt: { n: '葡萄牙文', e: 'Portuguese', tts: 'pt-BR', mm: 'pt', tap: 'Toque para falar', hear: 'Ouvindo…', wait: 'Traduzindo…' },
-  ru: { n: '俄文', e: 'Russian', tts: 'ru-RU', mm: 'ru', tap: 'Нажмите, чтобы говорить', hear: 'Слушаю…', wait: 'Перевожу…' },
-  ar: { n: '阿拉伯文', e: 'Arabic', tts: 'ar-SA', mm: 'ar', rtl: true, tap: 'اضغط للتحدث', hear: 'أستمع…', wait: 'جارٍ الترجمة…' },
-  hi: { n: '印地文', e: 'Hindi', tts: 'hi-IN', mm: 'hi', tap: 'बोलने के लिए टैप करें', hear: 'सुन रहा हूँ…', wait: 'अनुवाद हो रहा है…' },
+  zh: { n: '中文', e: 'Traditional Chinese as used in Taiwan', tts: 'zh-TW', mm: 'zh-TW', tap: '按一下說話', hear: '正在聽…', wait: '翻譯中…', free: '直接說就好，會自動翻譯', out: '正在唸…' },
+  en: { n: '英文', e: 'English', tts: 'en-US', mm: 'en', tap: 'Tap to speak', hear: 'Listening…', wait: 'Translating…', free: 'Just talk. It translates automatically.', out: 'Speaking…' },
+  ja: { n: '日文', e: 'Japanese', tts: 'ja-JP', mm: 'ja', tap: 'タップして話す', hear: '聞いています…', wait: '翻訳中…', free: 'そのまま話してください。自動で翻訳します', out: '読み上げ中…' },
+  ko: { n: '韓文', e: 'Korean', tts: 'ko-KR', mm: 'ko', tap: '눌러서 말하기', hear: '듣고 있어요…', wait: '번역 중…', free: '그냥 말씀하세요. 자동으로 번역됩니다', out: '읽어 주는 중…' },
+  vi: { n: '越南文', e: 'Vietnamese', tts: 'vi-VN', mm: 'vi', tap: 'Nhấn để nói', hear: 'Đang nghe…', wait: 'Đang dịch…', free: 'Cứ nói tự nhiên, máy sẽ tự dịch', out: 'Đang đọc…' },
+  th: { n: '泰文', e: 'Thai', tts: 'th-TH', mm: 'th', tap: 'แตะเพื่อพูด', hear: 'กำลังฟัง…', wait: 'กำลังแปล…', free: 'พูดได้เลย ระบบจะแปลให้อัตโนมัติ', out: 'กำลังอ่าน…' },
+  id: { n: '印尼文', e: 'Indonesian', tts: 'id-ID', mm: 'id', tap: 'Ketuk untuk bicara', hear: 'Mendengarkan…', wait: 'Menerjemahkan…', free: 'Langsung bicara saja, otomatis diterjemahkan', out: 'Membacakan…' },
+  ms: { n: '馬來文', e: 'Malay', tts: 'ms-MY', mm: 'ms', tap: 'Ketik untuk bercakap', hear: 'Mendengar…', wait: 'Menterjemah…', free: 'Cakap sahaja, terjemahan dibuat secara automatik', out: 'Membacakan…' },
+  tl: { n: '菲律賓文', e: 'Filipino (Tagalog)', tts: 'fil-PH', mm: 'tl', tap: 'I-tap para magsalita', hear: 'Nakikinig…', wait: 'Nagsasalin…', free: 'Magsalita lang, awtomatiko itong isasalin', out: 'Binabasa…' },
+  es: { n: '西班牙文', e: 'Spanish', tts: 'es-ES', mm: 'es', tap: 'Toca para hablar', hear: 'Escuchando…', wait: 'Traduciendo…', free: 'Hable con normalidad, se traduce solo', out: 'Leyendo…' },
+  fr: { n: '法文', e: 'French', tts: 'fr-FR', mm: 'fr', tap: 'Touchez pour parler', hear: "J'écoute…", wait: 'Traduction…', free: 'Parlez simplement, la traduction est automatique', out: 'Lecture…' },
+  de: { n: '德文', e: 'German', tts: 'de-DE', mm: 'de', tap: 'Zum Sprechen tippen', hear: 'Ich höre zu…', wait: 'Übersetze…', free: 'Einfach sprechen, es wird automatisch übersetzt', out: 'Wird vorgelesen…' },
+  it: { n: '義大利文', e: 'Italian', tts: 'it-IT', mm: 'it', tap: 'Tocca per parlare', hear: 'In ascolto…', wait: 'Traduzione…', free: 'Parli pure, la traduzione è automatica', out: 'Lettura…' },
+  pt: { n: '葡萄牙文', e: 'Portuguese', tts: 'pt-BR', mm: 'pt', tap: 'Toque para falar', hear: 'Ouvindo…', wait: 'Traduzindo…', free: 'É só falar, a tradução é automática', out: 'Lendo…' },
+  ru: { n: '俄文', e: 'Russian', tts: 'ru-RU', mm: 'ru', tap: 'Нажмите, чтобы говорить', hear: 'Слушаю…', wait: 'Перевожу…', free: 'Просто говорите, перевод автоматический', out: 'Читаю вслух…' },
+  ar: { n: '阿拉伯文', e: 'Arabic', tts: 'ar-SA', mm: 'ar', rtl: true, tap: 'اضغط للتحدث', hear: 'أستمع…', wait: 'جارٍ الترجمة…', free: 'تحدّث مباشرة، والترجمة تلقائية', out: 'جارٍ القراءة…' },
+  hi: { n: '印地文', e: 'Hindi', tts: 'hi-IN', mm: 'hi', tap: 'बोलने के लिए टैप करें', hear: 'सुन रहा हूँ…', wait: 'अनुवाद हो रहा है…', free: 'बस बोलिए, अनुवाद अपने आप होगा', out: 'पढ़ा जा रहा है…' },
 };
 export const TONES = { n: '一般', p: '禮貌', c: '口語' };
 const TONE_E = { n: 'natural and neutral', p: 'polite and formal (what you would say to a stranger, a customer or an elder)', c: 'casual and colloquial (what you would say to a close friend)' };
@@ -50,10 +50,10 @@ export function pTranslate(text, a, b, tone = 'n') {
     [{ text: `Text:\n"""\n${text}\n"""` }], obj({ from: CODE, t: S, r: S, sr: S, alts: arr(S, 2) }));
 }
 
-/** 說話翻譯。side 有給＝知道是誰在說（面對面）；沒給就自動判斷。 */
-export function pSpeech(b64, a, b, side) {
+/** 說話翻譯。side 有給＝知道是誰在說（面對面）；沒給就自動判斷。live＝自動對話（麥克風一直開著，會收到旁邊的聲音）。 */
+export function pSpeech(b64, a, b, side, live) {
   const who = side ? `The speaker is speaking ${LANGS[side].e}.` : `The speaker is usually speaking ${LANGS[a].e} or ${LANGS[b].e}; detect which. If it is any other language, translate into ${LANGS[a].e}.`;
-  return req(`You are a live interpreter between ${LANGS[a].e} and ${LANGS[b].e}. ${who} First decide whether a human voice is really speaking in the audio (speech); silence, noise or music is not speech, and then heard, t and r must be empty. Transcribe exactly what is said (heard, in the language actually spoken, with punctuation), then translate it into the other language naturally as spoken language. from = code of the spoken language (xx if not listed). r = ${READ}; here for t, the translation, not for heard. Never invent speech.`,
+  return req(`You are a live interpreter between ${LANGS[a].e} and ${LANGS[b].e}. ${who} First decide whether a human voice is really speaking in the audio (speech); silence, noise or music is not speech, and then heard, t and r must be empty.${live ? ' The phone lies between two people who take turns talking and the microphone is always on: interpret only the clear voice close to the phone and ignore faint background chatter, TV or announcements. If there is only faint background chatter, or only filler sounds, coughing or laughter without words, speech is false.' : ''} Transcribe exactly what is said (heard, in the language actually spoken, with punctuation), then translate it into the other language naturally as spoken language. from = code of the spoken language (xx if not listed). r = ${READ}; here for t, the translation, not for heard. Never invent speech.`,
     [wav(b64), { text: 'Interpret this audio.' }], obj({ speech: { type: 'BOOLEAN' }, from: CODE, heard: S, t: S, r: S }));
 }
 
@@ -108,12 +108,50 @@ export function read(r, lang, text) {
   return lang !== 'zh' && /[ǎěǐǒǔǚǜ]/.test(r) ? '' : r;
 }
 
+// ---------- 自動對話 ----------
+/** 是誰說的：不是我的語言，就當成對方說的。 */
+export const speaker = (from, me, ot) => from === me ? me : ot;
+const plain = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** 手機剛唸完的話又被自己的麥克風聽到？（不擋的話會一直自己翻自己） */
+export function echo(heard, said) { const a = plain(heard), b = plain(said); return !!a && !!b && (a === b || (a.length > 3 && b.endsWith(a)) || (b.length > 3 && a.endsWith(b))); }
+/** 一直聽時切成一段一段：push(一小塊聲音, 幾秒) → 講完一段就回傳那段（好幾塊），還沒講完回 null。 */
+export class Cutter {
+  constructor() { this.v = []; this.seg = []; this.reset(); }
+  reset() { this.seg = this.seg.slice(-6); this.talked = this.quiet = this.time = 0; }      // 留最後約半秒，下一句的開頭才不會被切掉
+  get talking() { return this.talked > .1; }
+  push(d, dt) {
+    const k = Math.max(1, Math.round(dt / .02)), n = Math.floor(d.length / k), t = dt / k; let all = 0;       // 切成 0.02 秒一格來看，很短的「好」和杯子碰一下才分得開
+    for (let j = 0; j < k; j++) {
+      let s = 0; for (let i = j * n; i < (j + 1) * n; i++) s += d[i] * d[i]; all += s;
+      const v = Math.sqrt(s / n); if (v > 1e-5) { this.v.push(v); while (this.v.length * t > 4) this.v.shift(); }     // 最近 4 秒最安靜的時候＝現場的底噪，吵的地方門檻會自己變高
+      const floor = Math.max(.003, Math.min(.05, this.v.length ? Math.min(...this.v) : .003));
+      if (v > Math.max(.012, floor * 2.6)) { this.talked += t; this.quiet = 0; } else this.quiet += t;
+    }
+    this.level = Math.sqrt(all / (n * k));
+    this.seg.push(new Float32Array(d));
+    if (!this.talked) { if (this.seg.length > 8) this.seg.shift(); return null; }
+    this.time += dt;
+    return this.quiet > (this.time > 15 ? .5 : 1.2) || this.time > 28 ? this.cut(dt) : null;  // 講很久沒停：找一個小停頓先切
+  }
+  /** 現在就切。不到 0.12 秒的（杯子碰一下）不算。 */
+  cut(dt = .085) {
+    const n = Math.max(0, Math.floor((this.quiet - .4) / dt)), out = this.talked > .12 ? this.seg.slice(0, this.seg.length - n) : null;
+    this.reset(); return out;
+  }
+}
+
 /** 從 Gemini 的回應拿出 JSON。 */
 export function parse(body) {
   const j = typeof body === 'string' ? JSON.parse(body) : body, c = j.candidates && j.candidates[0];
   if (!c || !c.content || !c.content.parts) throw new Error((j.promptFeedback && j.promptFeedback.blockReason) || (c && c.finishReason && c.finishReason !== 'STOP') ? 'AI 不願意處理這段內容' : 'AI 沒有回答');
   const t = c.content.parts.filter(p => p.text && !p.thought).map(p => p.text).join('').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
   try { return JSON.parse(t); } catch (e) { throw new Error('AI 的回答不完整，再試一次'); }
+}
+
+/** 429：免費的有「每分鐘」和「每天」兩種上限。每分鐘的回傳要等幾秒，每天的回 0。 */
+export function retryIn(body) {
+  const s = String(body || ''); if (/PerDay/i.test(s)) return 0;
+  const m = s.match(/"retryDelay":\s*"([\d.]+)s"/) || s.match(/retry in ([\d.]+)s/i); return Math.max(3, Math.min(60, Math.ceil(m ? +m[1] : 20)));
 }
 
 /** 沒有金鑰時的簡易翻譯要自己猜是哪一種語言。 */

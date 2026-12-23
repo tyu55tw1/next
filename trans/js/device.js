@@ -1,5 +1,5 @@
 // 手機相關：金鑰、連線、朗讀、錄音、拍照、存檔。安卓 App 走 window.TR（Java），iPhone／瀏覽器走網頁本身的功能。
-import { LANGS, MODELS, parse, guess, toWav, b64 } from './core.js';
+import { LANGS, MODELS, parse, guess, toWav, b64, Cutter, retryIn } from './core.js';
 
 export const native = typeof window.TR !== 'undefined';
 export const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -33,22 +33,24 @@ async function send(model, body, ms) {
 }
 
 export class NoKey extends Error { }
+export class Fatal extends Error { }                              // 再試也沒用的（金鑰不能用、今天的次數用完）
 /** 問 AI。一個模型塞車、逾時就換下一個。 */
 export async function ai(req, ms = 14000) {
   if (!hasKey()) throw new NoKey('這個功能要先設定 Gemini 金鑰');
   if (!native && navigator.onLine === false) throw new Error('現在沒有網路');
-  const body = JSON.stringify(req); let last = null, bad = null;
+  const body = JSON.stringify(req); let last = null, bad = null, sec = 0;
   for (const m of [...MODELS, MODELS[0]]) {
     if (last && last.status === 503 && m === MODELS[0]) await new Promise(r => setTimeout(r, 1500));      // 全部都忙：等一下再試最後一次
     if (last || bad) window.dispatchEvent(new Event('ai-slow'));
     const r = await send(m, body, ms);
     if (r.ok) { try { return parse(r.body); } catch (e) { bad = e; continue; } }
-    last = r;
-    if (r.status === 400 && /API_KEY|API key/i.test(r.body || '') || r.status === 401 || r.status === 403) throw new Error('金鑰不能用，請到設定檢查');
+    last = r; if (r.status === 429) { const n = retryIn(r.body); if (n) sec = sec ? Math.min(sec, n) : n; }
+    if (r.status === 400 && /API_KEY|API key/i.test(r.body || '') || r.status === 401 || r.status === 403) throw new Fatal('金鑰不能用，請到設定檢查');
     if (r.error === 'net') break;
   }
   if (bad) throw bad;
-  if (last.status === 429) throw new Error('今天的免費次數用完了，明天再試');
+  if (last.status === 429 && sec) throw Object.assign(new Error(`這一分鐘問太多次了，等 ${sec} 秒再試`), { sec });
+  if (last.status === 429) throw new Fatal('今天的免費次數用完了，明天再試');
   if (last.error === 'timeout' || last.status === 503) throw new Error('AI 現在太忙，等一下再試');
   if (last.status === 0) throw new Error('連不上網路');
   throw new Error('AI 沒有回應（' + last.status + '）');
@@ -97,7 +99,8 @@ export async function speak(text, lang, rate = 1) {
   const v = voiceOf(tag); if (!v && speechSynthesis.getVoices().length) return 'novoice';
   return new Promise(res => {
     const u = new SpeechSynthesisUtterance(text); if (v) u.voice = v; u.lang = v ? v.lang : tag; u.rate = rate;
-    const end = r => { clearTimeout(t); res(r); }, t = setTimeout(() => end('ok'), 4000 + text.length * 400 / rate);
+    let n = 0; const end = r => { clearTimeout(t); clearInterval(iv); res(r); }, t = setTimeout(() => end('ok'), 4000 + text.length * 400 / rate);
+    const iv = setInterval(() => { if (++n > 5 && !speechSynthesis.speaking && !speechSynthesis.pending) end('ok'); }, 300);     // iPhone 偶爾不通知唸完了：自己看
     u.onend = () => end('ok'); u.onerror = e => end(e.error === 'canceled' || e.error === 'interrupted' ? 'stop' : 'ok');
     window.__utter = u; speechSynthesis.speak(u);                    // 掛在 window 上，不然 iPhone 有時唸到一半就停
   });
@@ -105,19 +108,27 @@ export async function speak(text, lang, rate = 1) {
 export function hush() { speaking++; if (native) window.TR.hush(); else if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); }
 
 // ---------- 錄音 ----------
-let rec = null;
+let rec = null, asking = false;
+/** 正在等麥克風打開（第一次會跳權限視窗，安卓會以為是離開 App）。 */
+export const askingMic = () => asking;
+async function mic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('這個瀏覽器不能錄音');
+  asking = true;
+  try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { throw new Error(e.name === 'NotAllowedError' ? '沒有麥克風權限，請到手機設定允許' : '打不開麥克風'); }
+  finally { asking = false; }
+}
 export const recording = () => !!rec;
 /** 開始聽。講完停 1.4 秒會自動結束；onLevel(0～1) 給畫面跳動用。回傳 WAV 的 base64；沒有聲音回 null，取消回 false。 */
 export async function listen(onLevel, max = 30) {
   if (rec) { rec.cancel(); for (let i = 0; rec && i < 10; i++) await new Promise(r => setTimeout(r, 60)); if (rec) return false; }     // 上一段還沒收完：先等它關掉
   hush();
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('這個瀏覽器不能錄音');
   const me = rec = { stop() { me.asked = true; }, cancel() { me.dead = true; me.asked = true; } };
   const Ctx = window.AudioContext || window.webkitAudioContext, ac = new Ctx();            // iPhone：要在按下去的當下建立，等麥克風打開才建會沒有聲音
   ac.resume().catch(() => { });
   let st;
-  try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-  catch (e) { rec = null; ac.close().catch(() => { }); throw new Error(e.name === 'NotAllowedError' ? '沒有麥克風權限，請到手機設定允許' : '打不開麥克風'); }
+  try { st = await mic(); } catch (e) { rec = null; ac.close().catch(() => { }); throw e; }
+  if (document.hidden) me.cancel();                                                        // 等權限的時候人已經離開了
   try { if (ac.state === 'suspended') await ac.resume(); } catch (e) { }
   const src = ac.createMediaStreamSource(st), sp = ac.createScriptProcessor(4096, 1, 1), out = [];
   let floor = 0.006, talked = 0, quiet = 0, time = 0;
@@ -142,6 +153,44 @@ export async function listen(onLevel, max = 30) {
     src.connect(sp); sp.connect(ac.destination);
     setTimeout(() => { if (rec === me) finish(); }, (max + 3) * 1000);
   });
+}
+/**
+ * 一直聽（自動對話用）。要在手指按下的當下呼叫；每講完一段就呼叫 onSeg(base64)，麥克風自己斷掉呼叫 onDead()。
+ * 要唸出來之前先 pause()：放掉麥克風，手機才不會聽到自己唸的，聲音也才不會變小；唸完再 start()。
+ */
+export function openEar(onLevel, onSeg, onDead) {
+  hush(); const Ctx = window.AudioContext || window.webkitAudioContext, cut = new Cutter(); let ac = new Ctx(), st = null, src, sp, beat = 0, on = false, closed = false;
+  ac.resume().catch(() => { });
+  const send = s => { if (s && !closed) onSeg(b64(toWav(s, ac.sampleRate))); };
+  const drop = () => { on = false; if (sp) sp.onaudioprocess = null; try { src.disconnect(); sp.disconnect(); } catch (e) { } if (st) st.getTracks().forEach(t => t.stop()); st = src = sp = null; };
+  const wire = async () => {
+    try { if (ac.state !== 'running') await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 800))]); } catch (e) { }
+    beat = 0; src = ac.createMediaStreamSource(st); sp = ac.createScriptProcessor(4096, 1, 1);
+    sp.onaudioprocess = e => { beat = Date.now(); const d = e.inputBuffer.getChannelData(0), s = cut.push(d, d.length / ac.sampleRate); onLevel && onLevel(Math.min(1, cut.level * 9)); send(s); };
+    src.connect(sp); sp.connect(ac.destination);
+    for (let i = 0; i < 25 && !beat && !closed; i++) await new Promise(r => setTimeout(r, 100));
+    return !!beat;
+  };
+  const dog = setInterval(() => { if (on && Date.now() - beat > 3000) { ear.close(); onDead(); } }, 1000);
+  const ear = {
+    get talking() { return on && cut.talking; },
+    async start() {
+      if (closed || on) return; st = await mic(); if (closed) return drop();
+      if (!await wire() && !closed) { try { src.disconnect(); sp.disconnect(); } catch (e) { } ac.close().catch(() => { }); ac = new Ctx(); if (!await wire() && !closed) { ear.close(); throw new Error('麥克風沒有聲音進來，請用「按一下說話」'); } }   // 有時 iPhone 唸完後舊的收音會停住：換一個新的再試一次
+      if (closed) return drop(); on = true;
+    },
+    pause() { if (cut.talking) send(cut.cut()); cut.reset(); cut.seg = []; drop(); },
+    cut() { if (cut.talking) send(cut.cut()); },
+    close() { if (closed) return; closed = true; clearInterval(dog); drop(); ac.close().catch(() => { }); },
+  };
+  return ear;
+}
+/** 自動對話時不要讓螢幕自己關掉。 */
+let lock = null, want = false;
+export async function awake(v) {
+  want = v; if (native) { if (window.TR.awake) window.TR.awake(v); return; }
+  if (!v) { if (lock) lock.release().catch(() => { }); lock = null; return; }
+  try { const l = await navigator.wakeLock.request('screen'); if (want) lock = l; else l.release().catch(() => { }); } catch (e) { }
 }
 export const stopListen = () => rec && rec.stop();
 export const cancelListen = () => rec && rec.cancel();
