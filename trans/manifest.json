@@ -1,0 +1,17 @@
+{
+ "ver": "3ce260247a00",
+ "minShell": 1,
+ "files": {
+  "app.css": "56d9a37905369563a46a99a3d1485c6b217601c9431f631b7bb65ecb259601e9",
+  "icons/apple-touch-icon.png": "6731addb5a2f3d13e2cc2800bae85a0d86c246f19d3f5995e4ea1006ac2f0ec4",
+  "icons/icon-192.png": "0082e08d264afc70837d92a347aad093fd4807466ba33e7c8f01621a509faa5a",
+  "icons/icon-512.png": "b4a92ae6d73f6dd4361f34a15b66325951d8bfefb4b607f484d6b2908931d319",
+  "index.html": "e549a5050fc15a140bcd73ddf9398404cce444d845accd3b18e001b2b45178fd",
+  "js/core.js": "a3bbf506baaf4b535bc8a493edea08fa996369693ea06485bc99f3310a999f38",
+  "js/device.js": "1aa2d7a8fe96849383d682f93290a3d7dbff87e0150e99a10ad7d785e7219f54",
+  "js/main.js": "4530f14a0cdb1aa47cbb4cb6c00fedad2e2e6d25f80ac0652baaa62c5c917ff4",
+  "js/version.js": "f57160cb00332873fb05620c6957ccac6646b2631bac2c4c329d3a0ebf53a46d",
+  "manifest.webmanifest": "1cf2526a95b1aa92c8e68621ef43ce74fc893c6961ebc7c00c7c7af94759543f",
+  "sw.js": "0fce84b79cd4f1f9f63350bef1d1aa23c32a295ae1e55d0da6f62bf46071e951"
+ }
+}
