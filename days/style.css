@@ -308,3 +308,17 @@ textarea { resize: vertical; min-height: 90px; }
   .no-print { display: none !important; }
   .shell, .tabs, #toast { display: none !important; }
 }
+
+/* ---------- 1.1：自動備份、查日子 ---------- */
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.cal-bar { flex-wrap: wrap; gap: 8px; }
+.steps { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 10px; }
+.steps li::marker { font-weight: 700; color: var(--sage); }
+.who { font-size: 1.15rem; font-weight: 650; text-align: center; padding: 14px 10px; border-radius: 12px; background: var(--surface2); overflow-wrap: anywhere; }
+.form .range { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); gap: 12px; }
+.form .range label { margin-top: 0; min-width: 0; }
+.form .range input { width: 100%; min-width: 0; }
+.clash .big { font-size: 1.35rem; font-weight: 700; }
+.clash.hit { border-color: var(--accent); background: var(--accent-soft); }
+.clash.maybe, .clash.unknown { border-color: transparent; background: var(--warn-bg); }
+.clash.no, .clash.past { border-color: transparent; background: var(--sage-soft); }

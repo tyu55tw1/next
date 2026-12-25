@@ -1,12 +1,13 @@
 /* 小日子 service worker：讓沒網路也能打開。只快取 App 自己的檔案，不碰紀錄（紀錄在 IndexedDB）。
  * 改版時把 VERSION 改掉：新版會先把所有檔案下載完整，才換掉舊版，下載失敗就繼續用舊版。 */
 'use strict';
-var VERSION = '1.0.1';
+var VERSION = '1.1.0';
 var PREFIX = 'xiaorizi-';
 var CACHE = PREFIX + VERSION;
 var FILES = [
   './',
   './index.html',
+  './cloud.js',
   './app.js',
   './style.css',
   './manifest.webmanifest',

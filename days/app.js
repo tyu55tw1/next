@@ -1,8 +1,8 @@
-/* 小日子 — 所有資料只存在這支手機（IndexedDB），不連任何伺服器。 */
+/* 小日子 — 資料存在這支手機（IndexedDB）。只有自己開了「自動備份」，才會把加密過的備份存到自己的 Google 雲端硬碟（cloud.js）。 */
 (function (root) {
   'use strict';
 
-  var APP_VERSION = '1.0.1';
+  var APP_VERSION = '1.1.0';
   var DAY_MS = 86400000;
 
   /* ===================== 日期（只用當地日期字串 YYYY-MM-DD） ===================== */
@@ -394,6 +394,118 @@
     return { ok: true, text: lines.join('\r\n') + '\r\n', remindDate: remind };
   }
 
+  /** 接下來 3 次的提醒日（預測日的前 2 天早上 9 點），已經過掉的不算 */
+  function remindDates(pred, today) {
+    if (!pred || !pred.hasData || pred.late) return [];
+    var base = pred.irregular ? pred.rangeStart : pred.next, out = [];
+    for (var k = 0; k < 4 && out.length < 3; k++) {
+      var d = addDays(base, k * pred.cycle - 2);
+      if (d > today) out.push(d);
+    }
+    return out;
+  }
+  function buildICSMany(reminds, now) {
+    var head = null, events = [];
+    reminds.forEach(function (d) {
+      var r = buildICS(addDays(d, 2), '1900-01-01', now), i = r.text.indexOf('BEGIN:VEVENT'), j = r.text.indexOf('END:VCALENDAR');
+      head = head || r.text.slice(0, i); events.push(r.text.slice(i, j));
+    });
+    return head + events.join('') + 'END:VCALENDAR\r\n';
+  }
+
+  /* ===================== 查日子會不會撞到 ===================== */
+
+  /** 回傳 {ok, level:'hit'|'maybe'|'no'|'unknown'|'past', title, lines:[], rough} */
+  function checkDates(periods, settings, today, from, to) {
+    if (!isValidDate(from) || !isValidDate(to)) return { ok: false, msg: '請選好日期。' };
+    if (to < from) return { ok: false, msg: '最後一天不能早於第一天。' };
+    if (diffDays(from, to) > 61) return { ok: false, msg: '一次最多查兩個月，請把日子選短一點。' };
+    var pred = predict(periods, settings, today);
+    if (!pred.hasData) return { ok: false, msg: '先記錄一次生理期，才算得出來。' };
+    var say = function (a, b) { return a === b ? fmtSmart(a, today) : fmtSmart(a, today) + '～' + fmtSmart(b, today); };
+    if (to < today) {
+      var hit = sortPeriods(periods).filter(function (p) { return p.start <= to && (p.end || today) >= from; });
+      return { ok: true, level: 'past', title: hit.length ? '那時候是生理期' : '那時候沒有生理期紀錄', lines: hit.map(function (p) { return '紀錄：' + say(p.start, p.end || today); }), rough: false };
+    }
+    var cut = from < today; if (cut) from = today;
+    // 前後可能差幾天：每次長短的差會一次一次加上去，平均本身也不會剛剛好，所以越遠差越多
+    var u = pred.cyclesUsed, sd = 0;
+    if (u.length > 1) { var m = mean(u); sd = Math.sqrt(mean(u.map(function (x) { return (x - m) * (x - m); }))); }
+    sd = Math.max(sd, pred.lowData ? 3 : 1.5);
+    var base = pred.next, len = pred.periodLength, wins = [];
+    if (pred.late) base = today; // 晚了還沒來：從今天起隨時可能來
+    if (pred.ongoing) wins.push({ s: pred.last.start, e: maxDate(pred.expectedEnd, today), g: 1, now: true });
+    for (var k = 0; k < 40; k++) {
+      var s = addDays(base, k * pred.cycle), g = Math.ceil(1.3 * Math.sqrt(sd * sd * (k + 1) + (k + 1) * (k + 1) * (sd * sd / Math.max(u.length, 1) + 1 / 12)) + (pred.late ? 3 : 0));
+      wins.push({ s: s, e: addDays(s, len - 1), g: g, k: k, blur: 2 * g + len >= pred.cycle });
+      if (s > addDays(to, 60)) break;
+    }
+    var core = wins.filter(function (w) { return w.s <= to && w.e >= from; });
+    var wide = wins.filter(function (w) { return addDays(w.s, -w.g) <= to && addDays(w.e, w.g) >= from; });
+    var near = (core[0] || wide[0]) || wins.slice().sort(function (a, b) {
+      var gap = function (w) { return w.s > to ? diffDays(to, w.s) : diffDays(w.e, from); }; return gap(a) - gap(b);
+    })[0];
+    var lines = near.blur ? [] : [near.now ? '這次大約到 ' + fmtSmart(near.e, today) : '最近的一次大約在 ' + say(near.s, near.e) + '，前後可能差 ' + near.g + ' 天'];
+    var rough = !!(pred.lowData || pred.irregular || pred.late || near.blur || (near.k || 0) >= 3);
+    if (cut) lines.push('只看今天以後的日子。');
+    if (pred.late) lines.push('這次比預測晚，還沒來之前都算不準，來了再查一次。');
+    else if (near.blur) lines.push('離現在太遠了，還算不準，近一點再查一次。');
+    else if (pred.lowData) lines.push('紀錄還少，只是大概。');
+    else if (pred.irregular) lines.push('週期長短不太一樣，只是大概。');
+    else if ((near.k || 0) >= 3) lines.push('離現在還久，近一點再查一次會比較準。');
+    var level = near.blur ? 'unknown' : core.length ? (near.g > 6 ? 'maybe' : 'hit') : wide.length ? 'maybe' : 'no';
+    return { ok: true, level: level, rough: rough, lines: lines,
+      title: { hit: '很可能會碰到', maybe: '有可能會碰到', no: '大概不會碰到', unknown: '還太遠，說不準' }[level] };
+  }
+
+  /* ===================== 自己的規律（只整理紀錄，不是診斷） ===================== */
+
+  /** 回傳 {need:還要幾次, lines:[白話句子]}。至少 3 次都有記到才講 */
+  function patterns(periods, days) {
+    var ps = sortPeriods(periods), map = {}, B = 10;
+    days.forEach(function (d) { if (!isEmptyDay(d)) map[d.date] = d; });
+    var cyc = ps.map(function (p, i) {
+      var lenP = p.end ? periodLength(p) : 7, prevEnd = i ? (ps[i - 1].end || ps[i - 1].start) : null, pre = [], mid = [];
+      for (var o = -B; o < lenP; o++) {
+        var dt = addDays(p.start, o), r = map[dt];
+        if (!r || (prevEnd && dt <= prevEnd)) continue;
+        (o < 0 ? pre : mid).push({ o: o, r: r });
+      }
+      return { pre: pre, mid: mid };
+    });
+    var logged = cyc.filter(function (c) { return c.pre.length || c.mid.length; }).length;
+    if (logged < 3) return { need: 3 - logged, lines: [] };
+    var items = {}, BAD = ['煩躁', '低落', '焦慮'];
+    days.forEach(function (d) {
+      (d.symptoms || []).forEach(function (s) { items['s:' + s] = { t: s, f: function (r) { return (r.symptoms || []).indexOf(s) >= 0; } }; });
+    });
+    BAD.forEach(function (m) { items['m:' + m] = { t: '心情' + m, f: function (r) { return r.mood === m; } }; });
+    var out = [];
+    var look = function (part, name, f) {
+      var has = cyc.filter(function (c) { return c[part].length; }), hit = [];
+      has.forEach(function (c) { var x = c[part].filter(function (e) { return f(e.r); }); if (x.length) hit.push(x.map(function (e) { return e.o; })); });
+      if (hit.length < 3 || hit.length / has.length < 0.5) return;
+      var first = Math.round(median(hit.map(function (x) { return Math.min.apply(null, x); })));
+      out.push({ n: hit.length, of: has.length, rate: hit.length / has.length, at: first,
+        text: part === 'pre' ? '來之前大約 ' + (-first) + ' 天，常常' + name : '來的第 ' + (first + 1) + ' 天' + (first ? '左右' : '') + '，常常' + name });
+    };
+    Object.keys(items).forEach(function (k) { look('pre', items[k].t, items[k].f); look('mid', items[k].t, items[k].f); });
+    // 最痛、量最多的那天
+    var peak = function (f, min, word) {
+      var at = [], v = [];
+      cyc.forEach(function (c) {
+        var best = null; c.mid.forEach(function (e) { var x = f(e.r); if (x >= min && (!best || x > best.x)) best = { x: x, o: e.o }; });
+        if (best) { at.push(best.o); v.push(best.x); }
+      });
+      var has = cyc.filter(function (c) { return c.mid.length; }).length;
+      if (at.length >= 3 && at.length / has >= 0.5) out.push({ n: at.length, of: has, rate: 2, at: median(at), text: '通常第 ' + (Math.round(median(at)) + 1) + ' 天' + word(v) });
+    };
+    peak(function (r) { return typeof r.pain === 'number' ? r.pain : 0; }, 2, function (v) { return '最痛（滿分 5 分，平均 ' + Math.round(mean(v) * 10) / 10 + ' 分）'; });
+    peak(function (r) { return r.flow === 'heavy' ? 2 : 0; }, 2, function () { return '開始量變多'; });
+    out.sort(function (a, b) { return b.rate - a.rate || b.n - a.n || a.at - b.at; });
+    return { need: 0, lines: out.slice(0, 6).map(function (x) { return { text: x.text, n: x.n, of: x.of }; }) };
+  }
+
   /* ===================== 加密（Web Crypto） ===================== */
 
   function subtle() {
@@ -472,6 +584,23 @@
         data: b64(new Uint8Array(ct))
       };
     });
+  }
+  // 自動備份用的鑰匙：由備份密碼算出來，存在手機裡但拿不出來（non-extractable），密碼本身不存。
+  // 做出來的檔案跟手動加密備份一模一樣，所以在別支手機輸入同一組密碼就能打開。
+  function makeCloudKey(password) {
+    var salt = randBytes(16);
+    return deriveAesKey(password, salt, BACKUP_ITER).then(function (key) { return { key: key, salt: b64(salt), iterations: BACKUP_ITER }; });
+  }
+  function encryptWithKey(backup, ck) {
+    var iv = randBytes(12);
+    return subtle().encrypt({ name: 'AES-GCM', iv: iv }, ck.key, new root.TextEncoder().encode(JSON.stringify(backup))).then(function (ct) {
+      return { app: 'xiaorizi', format: 1, encrypted: true, kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: ck.iterations, salt: ck.salt }, cipher: { name: 'AES-GCM', iv: b64(iv) }, data: b64(new Uint8Array(ct)) };
+    });
+  }
+  // 紀錄的指紋：沒改過就不用再上傳
+  function fingerprint(data, settings) {
+    var b = makeBackup(data, settings, new Date(0));
+    return subtle().digest('SHA-256', new root.TextEncoder().encode(JSON.stringify(b.data))).then(function (h) { return b64(new Uint8Array(h)); });
   }
   function backupError(code, msg) { var e = new Error(msg); e.code = code; return e; }
 
@@ -627,7 +756,8 @@
     sortPeriods: sortPeriods, periodLength: periodLength, validatePeriod: validatePeriod, findPeriodOn: findPeriodOn,
     cycleLengths: cycleLengths, predict: predict, predictedMarks: predictedMarks, computeAlerts: computeAlerts,
     sanitizeDay: sanitizeDay, sanitizePeriod: sanitizePeriod, sanitizeSettings: sanitizeSettings, isEmptyDay: isEmptyDay,
-    parseTemp: parseTemp, computeStats: computeStats, buildICS: buildICS,
+    parseTemp: parseTemp, computeStats: computeStats, buildICS: buildICS, buildICSMany: buildICSMany, remindDates: remindDates, checkDates: checkDates, patterns: patterns,
+    makeCloudKey: makeCloudKey, encryptWithKey: encryptWithKey, fingerprint: fingerprint,
     hashPasscode: hashPasscode, verifyPasscode: verifyPasscode, validPasscode: validPasscode,
     makeBackup: makeBackup, encryptBackup: encryptBackup, readBackup: readBackup, mergeData: mergeData,
     shouldNudgeBackup: shouldNudgeBackup, Store: Store, genId: genId
@@ -667,6 +797,7 @@
   App.prototype.start = function () {
     var self = this;
     this.bind();
+    if (Cloud()) this.back = Cloud().takeRedirect();
     return this.store.open().then(function () { return self.reload(); }).then(function () {
       self.S.locked = !!self.S.lock;
       self.S.ready = true;
@@ -683,10 +814,12 @@
   App.prototype.afterStart = function () {
     var nav = this.win.navigator;
     try { if (nav.storage && nav.storage.persist) nav.storage.persist(); } catch (e) { /* 不支援就算了 */ }
+    if (!this.cloudReturn()) this.cloudTick();
   };
 
   App.prototype.reload = function () {
     var S = this.S;
+    this.cloudSoon();
     return this.store.loadAll().then(function (all) {
       S.data.periods = all.periods.map(sanitizePeriod).filter(Boolean);
       S.data.days = all.days;
@@ -743,6 +876,7 @@
       }
       self.S.hiddenAt = 0;
       if (self.S.ready && !self.S.locked && self.S.shownDay !== self.today()) self.render(); // 換日才重畫：平常重畫會把填到一半的東西弄不見
+      self.cloudTick();
     });
   };
 
@@ -888,8 +1022,30 @@
       case 'restore-pick': { var inp = this.root.querySelector('#restore-file'); if (inp) inp.click(); return; }
       case 'restore-unlock': return this.restoreWithPassword();
       case 'restore-merge': return this.applyRestore('merge');
-      case 'restore-replace': return this.openSheet({ type: 'restore-replace-confirm', backup: S.sheet.backup });
+      case 'restore-replace': return this.openSheet({ type: 'restore-replace-confirm', backup: S.sheet.backup, cloud: S.sheet.cloud });
       case 'restore-replace-yes': return this.applyRestore('replace');
+      case 'cloud-start': return this.openSheet({ type: 'cloud-pass' });
+      case 'cloud-pass': return this.cloudSetPass();
+      case 'cloud-no': this.setMetaNow('cloudAsk', 'no'); this.render(); this.toast('好，想開的時候到「設定」就有'); return;
+      case 'cloud-login': Cloud().signIn(data('why') || (S.sheet && S.sheet.why) || 'backup'); return;
+      case 'cloud-relogin': return this.openSheet({ type: 'cloud-go', why: 'backup' });
+      case 'cloud-yes': return this.cloudYes();
+      case 'cloud-restore': return this.cloudList();
+      case 'cloud-pick': return this.cloudPick(data('id'));
+      case 'cloud-now': {
+        if (Cloud().status().state !== 'ok') return this.openSheet({ type: 'cloud-go', why: 'backup' });
+        this.busy(el, '備份中…');
+        return this.cloudBackup(true).then(function (did) { self.render(); self.toast(did ? '備份好了' : '還沒有紀錄可以備份'); }, function () { self.render(); self.toast('沒有備份成功：' + (S.meta.cloudErr || '等一下再試')); });
+      }
+      case 'cloud-manage': return this.openSheet({ type: 'cloud-manage' });
+      case 'cloud-off': return this.cloudOff(false);
+      case 'cloud-delete': return Cloud().status().state === 'ok' ? this.openSheet({ type: 'cloud-delete' }) : this.openSheet({ type: 'cloud-go', why: 'backup' });
+      case 'cloud-delete-yes': return this.cloudOff(true);
+      case 'cloud-keep-yes': return this.setMetaNow('cloudOn', true).then(function () { return self.cloudBackup(true); }).catch(function () { }).then(function () { S.sheet = null; self.render(); self.toast('好，之後每天會自動備份'); });
+      case 'cloud-keep-no': S.sheet = null; this.setMetaNow('cloudKey', undefined); this.setMetaNow('cloudAsk', 'no'); this.render(); return;
+      case 'ob-restore': return this.openSheet({ type: 'restore-from' });
+      case 'clash-open': return this.openSheet({ type: 'clash' });
+      case 'clash-go': return this.clashGo();
       case 'wipe': return this.openSheet({ type: 'wipe' });
       case 'wipe-yes': return this.wipeAll();
 
@@ -987,6 +1143,7 @@
     var days = this.S.data.days.filter(function (d) { return d.date !== rec.date; });
     if (!isEmptyDay(clean)) days.push(clean);
     this.S.data.days = days;
+    this.cloudSoon();
     return this.store.putDay(clean).then(function () { self.refreshSheetBits(); });
   };
   App.prototype.setPressed = function (el, group) {
@@ -1091,7 +1248,7 @@
     this.unlocking = true;
     return verifyPasscode(code, S.lock).then(function (ok) {
       self.unlocking = false;
-      if (ok) { S.locked = false; S.failCount = 0; self.render(); self.focusMain(); return; }
+      if (ok) { S.locked = false; S.failCount = 0; self.render(); self.focusMain(); if (!self.cloudReturn()) self.cloudTick(); return; }
       S.failCount++;
       if (S.failCount >= 5) { S.lockUntil = Date.now() + 30000; S.failCount = 0; }
       input.value = '';
@@ -1102,6 +1259,8 @@
 
   App.prototype.wipeAll = function () {
     var self = this;
+    if (Cloud()) Cloud().signOut();
+    clearTimeout(this.cloudTimer);
     return this.store.wipe().then(function () { return self.reload(); }).then(function () {
       var S = self.S;
       S.locked = false; S.sheet = null; S.view = 'home'; S.ob = { step: 0, last: '', len: 5, cycle: 28 };
@@ -1145,23 +1304,17 @@
 
   /* ---------- 行事曆、備份、圖片 ---------- */
 
-  // 下次提醒是哪天；算不出來就回 null
-  App.prototype.nextRemind = function () {
-    var today = this.today(), pred = predict(this.S.data.periods, this.S.settings, today);
-    if (!pred.hasData || pred.late) return null;
-    var d = addDays(pred.irregular ? pred.rangeStart : pred.next, -2);
-    return d > today ? d : null;
-  };
+  // 接下來 3 次提醒是哪幾天；算不出來就是空的
+  App.prototype.nextReminds = function () { return remindDates(predict(this.S.data.periods, this.S.settings, this.today()), this.today()); };
   App.prototype.makeICS = function () {
     var pred = predict(this.S.data.periods, this.S.settings, this.today());
     if (!pred.hasData) return this.toast('先記錄一次生理期，才算得出下次的日子');
     if (pred.late) return this.toast('已經過了預測的日子，等這次來了、按下「來了」之後再加提醒。');
-    var target = pred.irregular ? pred.rangeStart : pred.next;
-    var r = buildICS(target, this.today(), this.now());
-    if (!r.ok) return this.toast(r.msg);
-    var blob = new this.win.Blob([r.text], { type: 'text/calendar;charset=utf-8' });
+    var dates = remindDates(pred, this.today());
+    var blob = new this.win.Blob([buildICSMany(dates, this.now())], { type: 'text/calendar;charset=utf-8' });
     this.openBlob(blob, 'xiaorizi.ics');
-    this.toast('已產生 ' + fmtMD(r.remindDate) + ' 早上 9 點的提醒，請在跳出的畫面按「加入」');
+    this.setMetaNow('icsDates', dates); this.render();
+    this.toast('請在跳出的畫面把 ' + dates.length + ' 個提醒都加進去');
   };
 
   App.prototype.openBlob = function (blob, filename) {
@@ -1225,8 +1378,10 @@
   };
   App.prototype.readRestore = function (text, password) {
     var self = this;
+    var cloud = !!(this.S.sheet && this.S.sheet.cloud);
     return readBackup(text, password).then(function (backup) {
-      self.openSheet({ type: 'restore', backup: backup });
+      self.openSheet({ type: 'restore', backup: backup, cloud: cloud });
+      if (cloud && !self.S.meta.cloudOn) self.newKey = makeCloudKey(password).catch(function () { return null; });
     }, function (e) {
       if (e.code === 'need-password') return self.openSheet({ type: 'restore-pass', text: text });
       if (e.code === 'wrong-password') return self.sheetErr(e.message);
@@ -1242,14 +1397,16 @@
     return this.readRestore(this.S.sheet.text, pw);
   };
   App.prototype.applyRestore = function (mode) {
-    var self = this, S = this.S, backup = S.sheet.backup, today = this.today();
+    var self = this, S = this.S, backup = S.sheet.backup, today = this.today(), ask = S.sheet.cloud && !S.meta.cloudOn;
     var cur = { periods: S.data.periods, days: S.data.days, settings: S.settings };
     var result = mode === 'merge' ? mergeData(cur, backup, today) :
       { periods: backup.periods, days: backup.days, settings: backup.settings, report: null };
     return this.store.replaceRecords(result.periods, result.days, result.settings).then(function () {
       return self.store.setMeta('onboarded', true);
-    }).then(function () { return self.reload(); }).then(function () {
-      S.sheet = null; S.view = 'home'; self.render();
+    }).then(function () { return self.reload(); }).then(function () { return ask ? self.newKey : null; }).then(function (key) {
+      S.sheet = null; S.view = 'home'; self.newKey = null;
+      if (key) { self.setMetaNow('cloudKey', key); S.sheet = { type: 'cloud-keep' }; }
+      self.render();
       var r = result.report;
       self.toast(mode === 'merge' ?
         ('已合併：新增 ' + r.added + ' 次' + (r.skipped ? '，有 ' + r.skipped + ' 次跟現有日子重疊所以跳過' : '')) :
@@ -1267,6 +1424,260 @@
     if (nav.standalone !== false || !(/iPhone|iPad|iPod/.test(nav.userAgent) || nav.maxTouchPoints > 0)) return '';
     return '<section class="card notice" aria-label="先加到主畫面"><h2 class="card-title">先加到主畫面再開始</h2>' +
       '<p>按 Safari 的「分享」→「加入主畫面」，再從主畫面的「小日子」打開。</p><p class="small">現在在這裡填的資料，不會帶到主畫面那邊。</p></section>';
+  };
+
+  /* ---------- 自動備份到 Google 雲端硬碟 ---------- */
+
+  var Cloud = function () { return root.XrzCloud; };
+  App.prototype.hasRecords = function () { return this.S.data.periods.length > 0 || this.S.data.days.length > 0; };
+  App.prototype.setMetaNow = function (k, v) { if (v === undefined) delete this.S.meta[k]; else this.S.meta[k] = v; return this.store.setMeta(k, v); };
+
+  /** 打開、解鎖、切回來時跑一次：該備份就備份。通行證過期就先轉一下 Google（一天一次，回來再備份） */
+  App.prototype.cloudTick = function () {
+    var S = this.S, C = Cloud(), self = this;
+    if (!C || !S.ready || S.sheet || !S.meta.cloudOn || !S.meta.cloudKey || !this.hasRecords() || !C.online()) return Promise.resolve();
+    var st = C.status().state;
+    if (st === 'ok') return S.locked ? Promise.resolve() : this.cloudBackup(false);
+    // 有密碼鎖：只在還沒解鎖時轉去 Google，回來才不用再輸入一次
+    if (st !== 'refresh' || S.meta.cloudDay === this.today() || (S.lock && !S.locked)) return Promise.resolve();
+    return fingerprint(S.data, S.settings).then(function (f) {
+      if (f === S.meta.cloudSig) return; // 沒改過，不用備份
+      return C.silentRefresh(function () { // 真的要轉過去之前再看一眼：正在按東西就先不要
+        var typing = S.locked && self.val('#passcode');
+        if (S.sheet || typing || (S.lock && !S.locked) || S.undo) return false;
+        self.toast('正在連 Google 做備份…'); return true;
+      });
+    });
+  };
+  /** 備份一次。force＝自己按的，沒改過也做 */
+  App.prototype.cloudBackup = function (force) {
+    var S = this.S, C = Cloud(), self = this, today = this.today();
+    if (this.backing) return force ? this.backing.then(function () { return self.cloudBackup(true); }) : Promise.resolve(false);
+    if (!S.meta.cloudKey || !this.hasRecords()) return Promise.resolve(false);
+    var snap = { periods: clone(S.data.periods), days: clone(S.data.days) }, set = clone(S.settings), sig;
+    var done; this.backing = new Promise(function (r) { done = r; });
+    var over = function () { self.backing = null; done(); };
+    return fingerprint(snap, set).then(function (f) {
+      sig = f;
+      if (!force && f === S.meta.cloudSig) return false;
+      return encryptWithKey(makeBackup(snap, set, self.now()), S.meta.cloudKey).then(function (obj) {
+        if (!S.meta.cloudDev) self.setMetaNow('cloudDev', C.newDev());
+        return C.save(today, S.meta.cloudDev, JSON.stringify(obj));
+      }).then(function () {
+        self.setMetaNow('cloudSig', sig); self.setMetaNow('cloudDay', today); self.setMetaNow('cloudAt', Date.now());
+        return self.setMetaNow('cloudErr', undefined);
+      }).then(function () { return true; });
+    }).then(function (r) { over(); self.cloudPaint(); return r; }, function (e) {
+      over();
+      return self.setMetaNow('cloudErr', C.why(e)).then(function () { self.cloudPaint(); if (force) throw e; return false; });
+    });
+  };
+  // 只更新設定頁那一小塊，不打斷正在做的事
+  App.prototype.cloudPaint = function () {
+    var el = this.root.querySelector('#cloud-box');
+    if (el) el.innerHTML = this.cloudBox();
+  };
+  /** 改了紀錄後，通行證還有效就等幾秒順手更新今天的備份 */
+  App.prototype.cloudSoon = function () {
+    var self = this, C = Cloud();
+    clearTimeout(this.cloudTimer);
+    if (!C || !this.S.meta.cloudOn) return;
+    this.cloudTimer = setTimeout(function () { if (!self.S.locked && C.online() && C.status().state === 'ok') self.cloudBackup(false); }, 6000);
+  };
+
+  App.prototype.ago = function (t) {
+    var d = diffDays(todayStr(new Date(t)), this.today()), h = new Date(t), hm = pad2(h.getHours()) + ':' + pad2(h.getMinutes());
+    return (d <= 0 ? '今天 ' : d === 1 ? '昨天 ' : fmtSmart(todayStr(new Date(t)), this.today()) + ' ') + hm;
+  };
+  App.prototype.cloudBox = function () {
+    var S = this.S, m = S.meta, C = Cloud(), st = C ? C.status() : { state: '' };
+    if (!C || !C.available()) return '<p class="muted small">這裡不能用自動備份。</p>';
+    if (!m.cloudOn) {
+      return '<p class="small">每天打開小日子時，自動把紀錄存一份到<b>你自己的</b> Google 雲端硬碟。存之前會先加密，別人看不到內容。</p>' +
+        '<div class="row"><button type="button" class="btn small" data-act="cloud-start">開啟自動備份</button>' +
+        '<button type="button" class="btn small ghost" data-act="cloud-restore">從雲端還原</button></div>';
+    }
+    var h = '<p class="small"><b>已開啟</b>' + (st.email ? '　' + esc(st.email) : '') + '</p>';
+    h += '<p class="small">' + (this.backing ? '正在備份…' : m.cloudAt ? '上次備份：' + esc(this.ago(m.cloudAt)) : '還沒備份過') + '</p>';
+    if (st.state === 'expired' || !st.state) h += '<p class="warn small">Google 要你重新登入一次。紀錄都還在手機裡，登入後會接著備份。</p><button type="button" class="btn small" data-act="cloud-relogin">重新登入 Google</button>';
+    else if (m.cloudErr) h += '<p class="warn small">上次沒有成功：' + esc(m.cloudErr) + '。</p>';
+    return h + '<div class="row"><button type="button" class="btn small" data-act="cloud-now"' + (this.backing ? ' disabled' : '') + '>現在備份</button>' +
+      '<button type="button" class="btn small ghost" data-act="cloud-restore">從雲端還原</button>' +
+      '<button type="button" class="btn small ghost" data-act="cloud-manage">其他</button></div>';
+  };
+
+  /** 從 Google 轉回來之後接著做。整頁重開過，所以要等資料讀好、解鎖後才做 */
+  App.prototype.cloudReturn = function () {
+    var r = this.back, S = this.S, C = Cloud(), self = this;
+    if (!r || S.locked) return false;
+    this.back = null;
+    if (r.silent) { if (!r.ok) this.cloudPaint(); return false; } // 自動轉的：成功就照常備份，失敗會在設定和首頁說
+    if (S.meta.onboarded) S.view = 'settings';
+    if (!r.ok) {
+      if (r.code === 'scope') { this.openSheet({ type: 'cloud-go', why: r.why || 'backup', scope: true }); return true; }
+      this.render();
+      this.toast(r.code === 'cancel' ? '沒有連上 Google，沒關係，紀錄都還在' : '登入沒有完成，再試一次就好，紀錄都還在');
+      return true;
+    }
+    this.openSheet({ type: 'cloud-who', why: r.why, email: '' });
+    C.fetchEmail().then(function (email) { if (S.sheet && S.sheet.type === 'cloud-who') { S.sheet.email = email || '（看不到帳號）'; self.render(); } }, function (e) {
+      if (S.sheet && S.sheet.type === 'cloud-who') { S.sheet.email = '（' + C.why(e) + '）'; S.sheet.bad = e.status === 403; self.render(); }
+    });
+    return true;
+  };
+  App.prototype.cloudSetPass = function () {
+    var a = this.val('#cl-pass1'), b = this.val('#cl-pass2'), self = this;
+    if (a.length < 6) return this.sheetErr('備份密碼至少 6 個字。');
+    if (/^(\d)\1+$|^123456/.test(a)) return this.sheetErr('這組太好猜了，換一組吧。');
+    if (a !== b) return this.sheetErr('兩次輸入的不一樣，請再輸入一次。');
+    this.busy(this.root.querySelector('[data-act="cloud-pass"]'), '處理中…');
+    return makeCloudKey(a).then(function (k) { return self.setMetaNow('cloudKey', k); }).then(function () {
+      self.setMetaNow('cloudSig', undefined);
+      if (self.S.meta.cloudOn) { self.S.sheet = null; self.render(); self.toast('備份密碼換好了，之後的備份用新的密碼'); return self.cloudBackup(true).catch(function () { }); }
+      self.openSheet({ type: 'cloud-go', why: 'backup' });
+    }, function () { self.sheetErr('沒有成功，請再試一次。'); });
+  };
+  App.prototype.cloudYes = function () {
+    var self = this, S = this.S;
+    if (S.sheet.why === 'restore') return this.cloudList();
+    this.busy(this.root.querySelector('[data-act="cloud-yes"]'), '備份中…');
+    return this.setMetaNow('cloudOn', true).then(function () { return self.cloudBackup(true); }).then(function (did) {
+      S.sheet = null; self.render(); self.toast(did ? '好了，第一份備份存好了' : '開好了，有紀錄之後就會自動備份');
+    }, function () { S.sheet = null; self.render(); self.toast('開好了，但這次沒備份成功：' + (S.meta.cloudErr || '等一下會再試')); });
+  };
+  App.prototype.cloudList = function () {
+    var self = this, S = this.S, C = Cloud();
+    if (C.status().state !== 'ok') return this.openSheet({ type: 'cloud-go', why: 'restore' });
+    this.openSheet({ type: 'cloud-list', files: null });
+    return C.list().then(function (f) { if (S.sheet && S.sheet.type === 'cloud-list') { S.sheet.files = f; self.render(); } }, function (e) {
+      if (S.sheet && S.sheet.type === 'cloud-list') { S.sheet.files = []; S.sheetError = C.why(e) + '。'; self.render(); }
+    });
+  };
+  App.prototype.cloudPick = function (id) {
+    var self = this, C = Cloud(), keep = this.S.sheet;
+    this.toast('下載中…');
+    return C.download(id).then(function (text) {
+      if (self.S.sheet !== keep) return;
+      self.openSheet({ type: 'restore-pass', text: text, cloud: true });
+    }, function (e) { self.sheetErr(C.why(e) + '。'); });
+  };
+  App.prototype.cloudOff = function (alsoDelete) {
+    var self = this, S = this.S, C = Cloud();
+    this.busy(this.root.querySelector(alsoDelete ? '[data-act="cloud-delete-yes"]' : '[data-act="cloud-off"]'), '處理中…');
+    clearTimeout(this.cloudTimer);
+    return Promise.resolve(this.backing).then(function () { return alsoDelete ? C.removeAll() : 0; }).then(function (n) {
+      C.signOut();
+      return Promise.all(['cloudOn', 'cloudKey', 'cloudSig', 'cloudDay', 'cloudAt', 'cloudErr'].map(function (k) { return self.setMetaNow(k, undefined); }).concat(self.setMetaNow('cloudAsk', 'no'))).then(function () {
+        S.sheet = null; self.render(); self.toast(alsoDelete ? '雲端上的 ' + n + ' 份備份都刪掉了，自動備份也關了' : '自動備份關了，手機裡的紀錄都還在');
+      });
+    }, function (e) { self.sheetErr('沒有刪成功：' + C.why(e) + '。雲端上的備份還在。'); });
+  };
+  /** 首頁要不要出跟自動備份有關的小卡 */
+  App.prototype.cloudCard = function () {
+    var S = this.S, m = S.meta, C = Cloud();
+    if (!C || !C.available() || this.homeHint()) return '';
+    if (m.cloudOn) {
+      var bad = C.status().state === 'expired' || !C.status().state, old = m.cloudAt && Date.now() - m.cloudAt > 7 * DAY_MS && m.cloudErr;
+      if (!bad && !old) return '';
+      return '<section class="card soft" aria-label="自動備份"><p>' + (bad ? '自動備份停了：Google 要你重新登入一次。' : '已經超過 7 天沒有備份成功：' + esc(m.cloudErr) + '。') + '紀錄都還在手機裡。</p><div class="row">' +
+        '<button type="button" class="btn small" data-act="' + (bad ? 'cloud-relogin' : 'cloud-now') + '">' + (bad ? '重新登入' : '再試一次') + '</button></div></section>';
+    }
+    if (m.cloudAsk === 'no' || !(S.data.days.length || S.data.periods.length > 1 || Date.now() - (m.firstUseAt || Date.now()) > DAY_MS) || !this.hasRecords()) return '';
+    return '<section class="card soft" aria-label="自動備份"><h2 class="card-title">要不要每天自動備份？</h2><p>手機壞掉或換手機時，紀錄才找得回來。會先加密，再存到你自己的 Google 雲端硬碟。</p><div class="row">' +
+      '<button type="button" class="btn small" data-act="cloud-start">要，開啟</button><button type="button" class="btn small ghost" data-act="cloud-no">不用</button></div></section>';
+  };
+  /** 跟雲端有關的面板 */
+  App.prototype.cloudSheet = function (sh, wrap, err) {
+    var S = this.S;
+    if (sh.type === 'cloud-pass') {
+      return wrap(S.meta.cloudOn ? '換備份密碼' : '先設一組備份密碼', err + '<form class="form" data-submit="cloud-pass">' +
+        '<p class="small">備份會先用這組密碼鎖起來再上傳。換手機要還原時，要輸入同一組。</p>' +
+        '<p class="warn small"><b>一定要記好。</b>忘記的話，雲端上的備份誰都打不開，也沒辦法幫你找回來。不要用生日。</p>' +
+        (S.meta.cloudOn ? '<p class="small">之前存的備份還是要用舊密碼打開。</p>' : '') +
+        '<label for="cl-pass1">備份密碼（至少 6 個字）</label><input id="cl-pass1" type="password" autocomplete="new-password">' +
+        '<label for="cl-pass2">再輸入一次</label><input id="cl-pass2" type="password" autocomplete="new-password">' +
+        '<button type="submit" class="btn wide" data-act="cloud-pass">' + (S.meta.cloudOn ? '換成這組' : '下一步') + '</button></form>');
+    }
+    if (sh.type === 'cloud-go') {
+      return wrap('接下來會跳到 Google', err + (sh.scope ? '<p class="warn small">剛剛少勾了一個方框，所以還不能備份。再來一次，看到「Google 雲端硬碟」旁邊有方框時，<b>把它打勾</b>再按繼續。</p>' : '') +
+        '<ol class="steps"><li>畫面會寫「繼續使用 <b>tyu55tw1.github.io</b>」。那就是放小日子的網址，<b>沒有按錯</b>（有時會寫「讀書筆記」，是同一個人做的）。</li>' +
+        '<li>選<b>你自己的</b> Google 帳號。沒看到就按「使用其他帳戶」，用自己的信箱和密碼登入。</li>' +
+        '<li>問可不可以使用雲端硬碟時，按「<b>繼續</b>」或「允許」。</li>' +
+        '<li>會自己跳回小日子，再讓你確認一次帳號。</li></ol>' +
+        '<p class="muted small">小日子只看得到自己存的備份，看不到你的照片、信件和雲端硬碟裡的其他檔案。中途不想弄了，把小日子關掉再打開就好，紀錄不會不見。</p>' +
+        '<button type="button" class="btn wide" data-act="cloud-login">前往 Google 登入</button>' +
+        '<button type="button" class="btn ghost wide" data-act="sheet-close">先不要</button>');
+    }
+    if (sh.type === 'cloud-who') {
+      return wrap('是這個帳號嗎？', err + '<p class="who">' + (sh.email ? esc(sh.email) : '讀取中…') + '</p>' +
+        (sh.bad ? '<p class="warn small">Google 沒有給雲端硬碟的權限，請按「換一個」再登入一次。</p>' : '') +
+        '<button type="button" class="btn wide" data-act="cloud-yes"' + (sh.email && !sh.bad ? '' : ' disabled') + '>' + (sh.why === 'restore' ? '對，看雲端上的備份' : '對，開始備份') + '</button>' +
+        '<button type="button" class="btn ghost wide" data-act="cloud-login" data-why="' + esc(sh.why) + '">不是，換一個</button>');
+    }
+    if (sh.type === 'cloud-list') {
+      var self = this, dev = S.meta.cloudDev, h = err;
+      if (!sh.files) h += '<p>讀取中…</p>';
+      else if (!sh.files.length) h += '<p>' + (S.sheetError ? '現在讀不到雲端上的備份。' : '這個 Google 帳號裡沒有小日子的備份。可能是之前用另一個帳號。') + '</p><button type="button" class="btn ghost wide" data-act="cloud-login" data-why="restore">換一個帳號</button>';
+      else h += '<p class="small">選一份來還原，通常選最上面最新的。</p>' + sh.files.slice(0, 30).map(function (f, i) {
+        return '<button type="button" class="btn ghost wide" data-act="cloud-pick" data-id="' + esc(f.id) + '">' + esc(fmtSmart(f.day, self.today()) + ' ' + fmtWeek(f.day)) + (i ? '' : '（最新）') + '<small>' + esc((f.where || '手機') + (f.dev === dev ? '（這支）' : '') + '　' + self.ago(f.at) + ' 存的') + '</small></button>';
+      }).join('');
+      return wrap('雲端上的備份', h);
+    }
+    if (sh.type === 'cloud-manage') {
+      return wrap('自動備份', err + '<button type="button" class="btn ghost wide" data-act="cloud-login" data-why="backup">換一個 Google 帳號</button>' +
+        '<button type="button" class="btn ghost wide" data-act="cloud-start">換備份密碼</button>' +
+        '<button type="button" class="btn ghost wide" data-act="cloud-off">關閉自動備份<small>雲端上已經有的備份會留著</small></button>' +
+        '<button type="button" class="btn ghost danger wide" data-act="cloud-delete">關閉，並刪掉雲端上的備份</button>');
+    }
+    if (sh.type === 'cloud-delete') {
+      return wrap('刪掉雲端上的備份？', err + '<p>這個 Google 帳號裡，小日子的備份會全部刪掉，不能復原。手機裡的紀錄不會動。</p>' +
+        '<button type="button" class="btn wide danger" data-act="cloud-delete-yes">確定刪除</button><button type="button" class="btn ghost wide" data-act="sheet-close">取消</button>');
+    }
+    if (sh.type === 'cloud-keep') {
+      return wrap('還原好了', '<p>這支手機也要每天自動備份嗎？會用你剛剛輸入的同一組備份密碼。</p>' +
+        '<button type="button" class="btn wide" data-act="cloud-keep-yes">要，每天自動備份</button><button type="button" class="btn ghost wide" data-act="cloud-keep-no">不用</button>');
+    }
+    if (sh.type === 'restore-from') {
+      return wrap('從備份還原', '<p class="small">換手機，或之前有備份過，從這裡拿回來。</p>' +
+        (Cloud() && Cloud().available() ? '<button type="button" class="btn wide" data-act="cloud-restore">從我的 Google 雲端硬碟</button>' : '') +
+        '<button type="button" class="btn ghost wide" data-act="restore-pick">從檔案</button>' +
+        '<input type="file" id="restore-file" class="sr-only" accept=".json,application/json" data-change="restore-file" tabindex="-1" aria-hidden="true">');
+    }
+    return null;
+  };
+
+  /* ---------- 查日子、自己的規律 ---------- */
+
+  App.prototype.clashGo = function () {
+    var from = this.val('#cl-from'), to = this.val('#cl-to') || from;
+    var r = checkDates(this.S.data.periods, this.S.settings, this.today(), from, to);
+    if (!r.ok) return this.sheetErr(r.msg);
+    this.S.sheet = { type: 'clash', from: from, to: to, r: r }; this.S.sheetError = '';
+    this.render();
+  };
+  App.prototype.clashSheet = function (sh, wrap, err) {
+    var today = this.today(), r = sh.r;
+    var h = err + '<form class="form" data-submit="clash-go"><p class="small">出國、考試、婚禮前，先看大概會不會碰到。</p>' +
+      '<div class="range"><label>第一天<input type="date" id="cl-from" value="' + esc(sh.from || today) + '"></label><label>最後一天<input type="date" id="cl-to" value="' + esc(sh.to || sh.from || today) + '"></label></div>' +
+      '<button type="submit" class="btn wide">查查看</button></form>';
+    if (r) {
+      h += '<section class="card clash ' + r.level + '" role="status"><p class="big">' + esc(r.title) + '</p>' + r.lines.map(function (x) { return '<p class="small">' + esc(x) + '</p>'; }).join('') + '</section>' +
+        (r.level === 'past' ? '' : '<p class="muted small">這是照你以前的紀錄推算的，只是大概，不能拿來避孕。</p>');
+    }
+    return wrap('這幾天會不會碰到？', h);
+  };
+  App.prototype.patternCard = function () {
+    var r = patterns(this.S.data.periods, this.S.data.days), h = '<section class="card" aria-label="自己的規律"><h2 class="card-title">自己的規律</h2>';
+    if (r.need) h += '<p class="muted">再記 ' + r.need + ' 次，就能幫你整理出規律。來的前後幾天，記一下症狀、心情和疼痛就好。</p>';
+    else if (!r.lines.length) h += '<p class="muted">目前還看不出固定的規律，繼續記就會越來越清楚。</p>';
+    else h += '<ul class="plain">' + r.lines.map(function (x) { return '<li>' + esc(x.text) + '<span class="muted small">（' + x.of + ' 次裡有 ' + x.n + ' 次）</span></li>'; }).join('') + '</ul><p class="muted small">只是整理你自己記過的，不是診斷。</p>';
+    return h + '</section>';
+  };
+
+  App.prototype.remindBox = function () {
+    var today = this.today(), d = this.nextReminds(), had = (this.S.meta.icsDates || []).filter(function (x) { return x > today; });
+    return (d.length ? '<p>接下來 ' + d.length + ' 次提醒：<b>' + d.map(function (x) { return esc(fmtSmart(x, today)); }).join('、') + '</b>（早上 9 點）</p>' : '') +
+      (had.length ? '<p class="muted small">已經加過：' + had.map(function (x) { return esc(fmtSmart(x, today)); }).join('、') + '</p>' : '');
   };
 
   App.prototype.focusMain = function () {
@@ -1343,9 +1754,11 @@
         '<h2 class="card-title">' + esc(a.title) + '</h2><p>' + esc(a.body) + '</p>' +
         '<button type="button" class="btn small" data-act="alert-dismiss" data-k="' + esc(a.key) + '">知道了</button></section>';
     });
-    if (shouldNudgeBackup(S.meta, Date.now(), S.data.periods.length > 0)) {
+    var cloudCard = this.cloudCard();
+    h += cloudCard;
+    if (!S.meta.cloudOn && !cloudCard && shouldNudgeBackup(S.meta, Date.now(), S.data.periods.length > 0)) {
       h += '<section class="card soft" aria-label="備份提醒"><p>' + (S.meta.lastBackupAt ? '上次備份已經超過 30 天了。' : '還沒有備份過。') +
-        '資料只存在這支手機，換手機或不小心清掉就找不回來。</p><div class="row">' +
+        '紀錄只存在這支手機，換手機或不小心清掉就找不回來。</p><div class="row">' +
         '<button type="button" class="btn small" data-act="backup-open">現在備份</button>' +
         '<button type="button" class="btn small ghost" data-act="nudge-dismiss">之後再說</button></div></section>';
     }
@@ -1380,7 +1793,7 @@
       '<button type="button" class="icon-btn" data-act="cal-prev" aria-label="上個月">‹</button>' +
       '<h1 class="title" tabindex="-1" data-focus aria-live="polite">' + y + '年' + m + '月</h1>' +
       '<button type="button" class="icon-btn" data-act="cal-next" aria-label="下個月">›</button></header>';
-    h += '<div class="cal-bar"><button type="button" class="btn small ghost" data-act="cal-today">回到今天</button></div>';
+    h += '<div class="cal-bar"><button type="button" class="btn small ghost" data-act="cal-today">回到今天</button><button type="button" class="btn small ghost" data-act="clash-open">查日子會不會碰到</button></div>';
     h += '<div class="cal" role="grid" aria-label="' + y + '年' + m + '月">';
     h += '<div class="cal-row wd" role="row">' + WD.map(function (w) { return '<span role="columnheader" class="wdc">' + w + '</span>'; }).join('') + '</div>';
     var cells = [];
@@ -1450,6 +1863,7 @@
     h += '<section class="card nums" aria-label="重點數字">' +
       this.numBox('平均週期', st.avgCycle, '天') + this.numBox('平均來幾天', st.avgPeriod, '天') +
       this.numBox('最短週期', st.minCycle, '天') + this.numBox('最長週期', st.maxCycle, '天') + '</section>';
+    h += this.patternCard();
     var withCycle = st.rows.filter(function (r) { return r.cycleLength != null; });
     if (withCycle.length) {
       h += '<section class="card"><h2 class="card-title">每次週期幾天</h2>' +
@@ -1524,20 +1938,21 @@
       '<div class="row">' + (S.lock ? '<button type="button" class="btn small" data-act="lock-setup">更改密碼</button><button type="button" class="btn small ghost" data-act="lock-off">關閉密碼</button>' :
         '<button type="button" class="btn small" data-act="lock-setup">設定密碼</button>') + '</div></section>';
     h += '<section class="card"><h2 class="card-title">提醒</h2>' +
-      '<p class="small">網頁 App 沒辦法準時自己跳通知，所以改用 iPhone 的行事曆：會在下次預測日的前 2 天早上 9 點提醒，標題是「小日子提醒」。</p>' +
-      (this.nextRemind() ? '<p>下次提醒：<b>' + esc(fmtSmart(this.nextRemind(), this.today())) + ' 早上 9 點</b></p>' : '') +
+      '<p class="small">網頁 App 沒辦法準時自己跳通知，所以改用 iPhone 的行事曆：一次加好接下來 3 次，都在預測日的前 2 天早上 9 點，標題只寫「小日子提醒」。</p>' +
+      this.remindBox() +
       '<button type="button" class="btn wide" data-act="ics">加到 iPhone 行事曆</button>' +
-      '<p class="muted small">如果沒有跳出行事曆，就自己打開行事曆，在上面那天加一個「小日子提醒」。</p>' +
-      '<p class="muted small">每次預測日變了，可以再按一次，加新的提醒（舊的可以在行事曆裡刪掉）。</p></section>';
-    h += '<section class="card"><h2 class="card-title">備份</h2>' +
-      '<p class="small">' + (S.meta.lastBackupAt ? '上次備份：' + esc(fmtYMD(todayStr(new Date(S.meta.lastBackupAt)))) : '還沒有備份過。') + '</p>' +
+      '<p class="muted small">如果沒有跳出行事曆，就自己打開行事曆，在上面那幾天加「小日子提醒」。</p>' +
+      '<p class="muted small">日子變很多時再按一次就好；舊的提醒要自己在行事曆刪掉。</p></section>';
+    h += '<section class="card"><h2 class="card-title">每天自動備份</h2><div id="cloud-box" class="stack">' + this.cloudBox() + '</div></section>';
+    h += '<section class="card"><h2 class="card-title">自己存一份檔案</h2>' +
+      '<p class="small">' + (S.meta.lastBackupAt ? '上次匯出：' + esc(fmtYMD(todayStr(new Date(S.meta.lastBackupAt)))) : '還沒有匯出過。') + '</p>' +
       '<div class="row"><button type="button" class="btn small" data-act="backup-open">匯出備份</button>' +
       '<button type="button" class="btn small ghost" data-act="restore-pick">從檔案還原</button></div>' +
       '<input type="file" id="restore-file" class="sr-only" accept=".json,application/json" data-change="restore-file" tabindex="-1" aria-hidden="true"></section>';
     h += '<section class="card"><h2 class="card-title">什麼時候會提醒看醫生</h2><ul class="plain small">' +
       '<li>一次來超過 8 天</li><li>連續兩次週期短於 21 天或長於 45 天</li><li>超過 90 天沒來</li><li>量多到每小時都要換一片</li></ul>' +
       '<p class="muted small">這些只是一般參考，不是診斷。有任何不舒服或擔心，都可以直接看醫生。</p></section>';
-    h += '<section class="card"><h2 class="card-title">資料</h2><p class="small">所有紀錄只存在這支手機，不會上傳。刪掉主畫面的小日子或清除 Safari 網站資料，紀錄也會不見，請記得備份。</p>' +
+    h += '<section class="card"><h2 class="card-title">資料</h2><p class="small">紀錄存在這支手機。只有你自己開了自動備份，才會把<b>加密過</b>的備份存到你自己的 Google 雲端硬碟，做小日子的人也看不到。刪掉主畫面的小日子或清除 Safari 網站資料，手機裡的紀錄會不見，請記得備份。</p>' +
       '<button type="button" class="btn small danger" data-act="wipe">清除全部資料</button></section>';
     h += '<p class="disclaimer">' + esc(DISCLAIMER) + '</p><p class="muted small center">小日子 ' + APP_VERSION + '</p>';
     return h + '</main>';
@@ -1573,7 +1988,7 @@
       return '<span class="' + (i === ob.step ? 'on' : '') + '" aria-hidden="true"></span>';
     }).join('') + '</p>';
     var err = S.sheetError ? '<p class="err" role="alert">' + esc(S.sheetError) + '</p>' : '';
-    var h = '<main class="screen ob">' + (ob.step === 0 ? this.homeHint() : '') + (ob.step === 0 ? '<p class="ob-hello">歡迎使用小日子。紀錄只存在這支手機。</p>' : '') + dots;
+    var h = '<main class="screen ob">' + (ob.step === 0 ? this.homeHint() : '') + (ob.step === 0 ? '<p class="ob-hello">歡迎使用小日子。不用登入，紀錄存在這支手機。</p>' : '') + dots;
     var stepper = function (k, min, max) {
       return '<div class="ob-step"><button type="button" class="icon-btn big" data-act="ob-step" data-k="' + k + '" data-d="-1" data-min="' + min + '" data-max="' + max + '" aria-label="減一天">−</button>' +
         '<span class="ob-v" aria-live="polite">' + ob[k] + ' 天</span>' +
@@ -1589,7 +2004,7 @@
     }
     h += '<div class="ob-actions"><button type="button" class="btn wide" data-act="ob-next">' + (ob.step === 2 ? '開始使用' : '下一步') + '</button>' +
       '<button type="button" class="btn ghost wide" data-act="ob-skip">不知道，跳過</button>' +
-      (ob.step > 0 ? '<button type="button" class="btn ghost small" data-act="ob-back">上一步</button>' : '') + '</div>';
+      (ob.step > 0 ? '<button type="button" class="btn ghost small" data-act="ob-back">上一步</button>' : '<button type="button" class="btn ghost small" data-act="ob-restore">我有備份，要還原</button>') + '</div>';
     h += '<p class="disclaimer">' + esc(DISCLAIMER) + '</p>';
     return h + '</main>';
   };
@@ -1618,6 +2033,9 @@
         '<button type="submit" class="btn small">用這天</button></form>';
     };
 
+    if (sh.type === 'clash') return this.clashSheet(sh, wrap, err);
+    var cloudSheet = this.cloudSheet(sh, wrap, err);
+    if (cloudSheet) return cloudSheet;
     if (sh.type === 'start') return wrap('什麼時候開始的？', err + pickDays('start') + '<p class="muted small">忘記按也沒關係，選前幾天就可以補登。</p>');
     if (sh.type === 'end') {
       var og = S.data.periods.filter(function (p) { return p.end == null; })[0];
@@ -1678,7 +2096,7 @@
         '<button type="button" class="btn wide danger" data-act="restore-replace-yes">確定取代</button><button type="button" class="btn ghost wide" data-act="sheet-close">取消</button>');
     }
     if (sh.type === 'wipe') {
-      return wrap('清除全部資料？', '<p>所有紀錄、設定和密碼都會從這支手機刪掉，不能復原。' + (sh.fromLock ? '清除後可以重新開始，或用備份檔還原。' : '建議先匯出備份。') + '</p>' +
+      return wrap('清除全部資料？', '<p>所有紀錄、設定和密碼都會從這支手機刪掉，不能復原。' + (S.meta.cloudOn ? '雲端上已經有的備份不會刪，之後可以拿回來。' : '') + (sh.fromLock ? '清除後可以重新開始，或用備份檔還原。' : '建議先匯出備份。') + '</p>' +
         '<button type="button" class="btn wide danger" data-act="wipe-yes">確定清除</button><button type="button" class="btn ghost wide" data-act="sheet-close">取消</button>');
     }
     if (sh.type === 'summary') return this.vSummary();
@@ -1841,7 +2259,7 @@
     });
     nav.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
       win.document.addEventListener('visibilitychange', function () {
-        if (win.document.visibilityState === 'visible') reg.update().catch(function () { /* 沒網路就算了 */ });
+        if (reg && win.document.visibilityState === 'visible') reg.update().catch(function () { /* 沒網路就算了 */ });
       });
     }).catch(function () { /* 不支援就照常用 */ });
   }
