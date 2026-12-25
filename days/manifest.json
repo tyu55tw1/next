@@ -1,0 +1,15 @@
+{
+ "ver": "1340641f78e4",
+ "minShell": 1,
+ "files": {
+  "app.js": "d2afcaa625781bee33a856a98d6d64b1db501b5b65636ed0359dfed21960792d",
+  "icons/icon-180.png": "a45131c96a3eefb04c0149fb4c79d44fc9b6c6e22155f31c7d9a59602109a26a",
+  "icons/icon-192.png": "d3edf8f157608b0b0f5610f9c19f59432c1c14183ce3f991df6947c26682d074",
+  "icons/icon-512.png": "6341fdd8f305672350acd231e4da71f24dbad56e99b039ae6af2021d2d0d7107",
+  "icons/icon-maskable-512.png": "f866ebeb3af2a90c85e3e273591e8b71a5c66d997689f4d57eb7f51ff3b3de8b",
+  "index.html": "f2650dbd32c280091f6de9b2d7c9a3aacf2307837071dfc1a13bcfa27460d62d",
+  "manifest.webmanifest": "cccfdd4bbc9f8ed927124d6b837a15b92793a0d299a4171204661b995bddc9be",
+  "style.css": "a641807d1a778cb2525a646fb3534fd037201eca98afee6f6131e5c35aaf4b72",
+  "sw.js": "2b6c675a826a901fed7da40a070a94e997aa1d13e39a4f970a0112a32057a036"
+ }
+}
