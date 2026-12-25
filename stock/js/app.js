@@ -270,8 +270,17 @@ const App = (() => {
 
   // ════════════ 行事曆 ════════════
   const Cal = (() => {
-    let data = null, err = null, busy = false;
+    let data = null, err = null, busy = false, seq = 0;
     const el = () => $('#v-cal');
+    /** 美股財報日的狀況：放在最下面，不擋台股。 */
+    function usLine() {
+      const s = data && data.us;
+      if (s === 'wait') return '<div class="usnote"><i class="spin"></i>美股財報日查詢中，查到會自己補上。</div>';
+      if (s !== 'old' && s !== 'fail') return '';
+      const t = s === 'old' ? '美股財報日有些沒查到，先列手機裡有的，日期可能變動。' : '美股財報日沒查到。';
+      if (D.hasFinnhub() && /HTTP 40[13]/.test(data.usErr || '')) return '<div class="usnote">美股財報日沒查到：Finnhub 說金鑰不對，請重貼一次。<button data-fh>去設定</button></div>';
+      return `<div class="usnote">${t}${D.hasFinnhub() ? '晚點再按右上角重新整理。' : 'Nasdaq 常常不回應，填 Finnhub 免費金鑰就能查。<button data-fh>去設定</button>'}</div>`;
+    }
     const K = { div: ['k-div', '除權息'], earn: ['k-earn', '財報'], conf: ['k-conf', '法說會'], law: ['k-law', '期限'] };
     function draw() {
       const today = U.tw().iso;
@@ -280,14 +289,14 @@ const App = (() => {
       else if (!data && err) inner = U.errBox(err, 'cal');
       else if (data) {
         const by = {};
-        for (const e of data.events) (by[e.date] = by[e.date] || []).push(e);
+        for (const e of data.events) if (e.date >= today) (by[e.date] = by[e.date] || []).push(e);
         const days = Object.keys(by).sort();
         inner = (data.errs.length ? `<div class="warn">有些沒抓到：${data.errs.map(esc).join('；')}</div>` : '')
           + (days.length ? days.map(d => {
             const n = U.diffDays(d, today);
             return `<div class="calday">${U.md(d)}（${U.wdOf(d)}）${n === 0 ? '<span class="badge">今天</span>' : n === 1 ? '<span class="badge">明天</span>' : `<span class="muted small">${n} 天後</span>`}</div>
               <div class="grp">${by[d].map(e => `<button class="ir" ${e.code ? `data-code="${esc(e.code)}"` : ''}><span class="ev"><span class="k ${K[e.k] ? K[e.k][0] : 'k-law'}">${esc(e.kind)}</span><span class="tx">${e.code ? `${esc(e.code)} ${esc(e.name || '')}` : '全部上市櫃公司'}<small>${esc(e.text || '')}</small></span></span></button>`).join('')}</div>`;
-          }).join('') : '<div class="empty">接下來 45 天，自選股和持股沒有除權息、財報、法說會。</div>');
+          }).join('') : '<div class="empty">接下來 45 天，自選股和持股沒有除權息、財報、法說會。</div>') + usLine();
       } else inner = '';
       el().innerHTML = `<div class="wrap">${bigHead('行事曆', '自選股和持股・45 天內', `<button class="roundbtn${busy ? ' spin' : ''}" data-rf aria-label="重新整理">${IC.refresh}</button>`)}
         <div class="grp"><div class="ir"><span class="tx">前一天晚上提醒<small>${S.settings.calOn ? `每天 ${U.z(Math.floor((S.settings.calAt || 1200) / 60))}:${U.z((S.settings.calAt || 1200) % 60)} 之後通知明天的事（週五提醒到下週一）` : '已關閉'}</small></span><button class="sw${S.settings.calOn ? ' on' : ''}" data-on></button></div></div>
@@ -299,17 +308,23 @@ const App = (() => {
         if (S.settings.calOn && Native.notifState() !== 'granted') await Native.askNotif();
         draw();
       };
+      const fh = el().querySelector('[data-fh]'); if (fh) fh.onclick = () => More.settings();
       el().querySelectorAll('[data-code]').forEach(b => b.onclick = () => Detail.open(b.dataset.code, { from: '行事曆' }));
       el().querySelectorAll('[data-retry]').forEach(b => b.onclick = () => load(true));
     }
     async function load(force) {
-      if (busy) return;
-      if (data && !force && Date.now() - (data.at || 0) < 30 * 60e3) return;
-      busy = true; err = null; draw();
-      try { data = await D.calendar(); data.at = Date.now(); } catch (e) { err = e.message; }
-      busy = false; if (tab === 'cal') draw();
+      const key = D.calKey();
+      if (!data) { const v = U.cache.get('calview', 7 * 864e5); if (v && v.key === key) data = v; }   // 先畫上次的，再更新
+      if (data && data.key !== key) data = null;   // 自選股、持股改過
+      if (busy === key) return;
+      if (data && data.us !== 'wait' && !force && Date.now() - (data.at || 0) < 30 * 60e3) { draw(); return; }
+      const me = ++seq;
+      busy = key; err = null; draw();
+      const show = d => { if (me !== seq) return; data = d; busy = false; if (tab === 'cal') draw(); };   // 台股好了就先畫，美股好了再補
+      try { await D.calendar(show, force); } catch (e) { if (me === seq) err = e.message; }
+      if (me === seq && busy) { busy = false; if (tab === 'cal') draw(); }
     }
-    function enter() { draw(); load(); }
+    function enter() { load(); }
     return { enter, load };
   })();
 

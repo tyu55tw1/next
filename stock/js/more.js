@@ -159,7 +159,7 @@ const More = (() => {
           <div class="ir"><span class="tx">美股換算台幣<small>美股報價和持股旁邊顯示約多少台幣</small></span>${sw('showTwd', S.settings.showTwd)}</div>
         </div>
         <div class="gh">美股即時報價（選填）</div><div class="grp">
-          <div class="ir"><span class="tx">Finnhub 金鑰<small>${fh ? '已填（' + esc(fh) + '）' : '沒填：美股用免費的 Yahoo 報價，可能延遲'}</small></span><button class="btn gray" data-key="finnhub">${fh ? '換掉' : '填金鑰'}</button></div>
+          <div class="ir"><span class="tx">Finnhub 金鑰<small>${fh ? '已填（' + esc(fh) + '）' : '沒填：美股報價用 Yahoo，可能延遲；財報日常常查不到'}</small></span><button class="btn gray" data-key="finnhub">${fh ? '換掉' : '填金鑰'}</button></div>
           ${fh ? `<div class="ir"><span class="tx">美股用 Finnhub 即時<small>也用來查美股本益比、財報日</small></span>${sw('usRealtime', S.settings.usRealtime)}</div>` : ''}
         </div><div class="gf">到 finnhub.io 免費註冊就有金鑰（免費方案一分鐘 60 次）。金鑰只存在這支手機（加密），畫面看不到。</div>
         <div class="gh">AI 看法</div><div class="grp">
@@ -187,7 +187,7 @@ const More = (() => {
         const k = b.dataset.seg, v = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v;
         U.setting(k, v); draw(); if (k === 'updown' || k === 'theme') App.applyLook(); if (k === 'twEvery') Live.kick(true);
       });
-      body.querySelectorAll('[data-key]').forEach(b => b.onclick = () => keySheet(b.dataset.key, draw));
+      body.querySelectorAll('[data-key]').forEach(b => b.onclick = () => keySheet(b.dataset.key, () => { draw(); if (b.dataset.key === 'finnhub') App.refreshAll(); }));
       const m = body.querySelector('[data-model]'); m.onchange = () => { const v = m.value.trim(); if (/^[A-Za-z0-9._\-]{3,60}$/.test(v)) { U.setting('model', v); U.toast('模型改好了'); } else { m.value = S.settings.model; U.toast('模型名稱只能有英文、數字、點和減號'); } };
       const p = body.querySelector('[data-perm]'); if (p) p.onclick = async () => { await Native.askNotif(); draw(); };
       const ca = body.querySelector('[data-calat]'); ca.onchange = () => { const [h, mi] = ca.value.split(':').map(Number); if (h >= 0) U.setting('calAt', h * 60 + (mi || 0)); };

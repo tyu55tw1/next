@@ -174,7 +174,7 @@ const D = (() => {
     try {
       const r = await yahoo(sym, '1d', '1d');
       const m = r.meta;
-      if (m.regularMarketPrice != null) return { code: sym, name: m.longName || m.shortName || '', price: m.regularMarketPrice, prev: m.previousClose ?? m.chartPreviousClose ?? m.regularMarketPrice,
+      if (m.regularMarketPrice != null) return { code: sym, it: m.instrumentType || '', name: m.longName || m.shortName || '', price: m.regularMarketPrice, prev: m.previousClose ?? m.chartPreviousClose ?? m.regularMarketPrice,
         high: m.regularMarketDayHigh ?? null, low: m.regularMarketDayLow ?? null, vol: m.regularMarketVolume ?? null, hi52: m.fiftyTwoWeekHigh ?? null, lo52: m.fiftyTwoWeekLow ?? null,
         t: Date.now(), at: (m.regularMarketTime || 0) * 1000, src: 'Yahoo（免費，可能延遲）' };
     } catch (e) { /* 改用 Stooq */ }
@@ -437,7 +437,7 @@ const D = (() => {
     const t = U.tw(), out = [];
     const months = [[t.y, t.m], t.m === 12 ? [t.y + 1, 1] : [t.y, t.m + 1]];
     let err = null, okAny = false;
-    for (const [y, m] of months) for (const typ of ['sii', 'otc']) {
+    await limit(months.flatMap(([y, m]) => ['sii', 'otc'].map(typ => [y, m, typ])), 2, async ([y, m, typ]) => {
       try {
         const body = `encodeURIComponent=1&step=1&firstin=1&off=1&TYPEK=${typ}&year=${y - 1911}&month=${U.z(m)}&co_id=`;
         const h = await http('https://mopsov.twse.com.tw/mops/web/ajax_t100sb02_1', { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: 'https://mopsov.twse.com.tw/mops/web/t100sb02_1' } });
@@ -449,52 +449,93 @@ const D = (() => {
           if (d) out.push({ date: d, code: td[0], name: td[1], kind: '法說會', k: 'conf', text: [td[3], td[4]].filter(Boolean).join('・').slice(0, 60) });
         }
       } catch (e) { err = e; }
-    }
+    });
     if (!okAny && err) throw err;
     cache.set('conf', out);
     return out;
   }
-  async function usEarnings(syms) {
-    if (!syms.length) return [];
-    const today = U.tw().iso, to = U.addDays(today, 45);
-    if (hasFinnhub()) {
-      const key = 'earnF', hit = cache.get(key, 12 * 3600e3);
-      let rows = hit;
-      if (!rows) {
-        const j = await json(`https://finnhub.io/api/v1/calendar/earnings?from=${today}&to=${to}`, { auth: 'finnhub', max: 8e6 });
-        rows = ((j && j.earningsCalendar) || []).map(x => ({ date: x.date, code: String(x.symbol || '').replace('.', '-'), hour: x.hour }));
-        cache.set(key, rows);
-      }
-      return rows.filter(x => syms.includes(x.code)).map(x => ({ date: x.date, code: x.code, kind: '財報', k: 'earn', text: x.hour === 'bmc' ? '開盤前' : x.hour === 'amc' ? '收盤後' : '' }));
-    }
-    // 沒有金鑰：Nasdaq 一天一頁，看 30 天內的平日（每頁快取 12 小時）
-    const days = [];
-    for (let i = 0, d = today; i < 42 && days.length < 30; i++, d = U.addDays(d, 1)) { const wd = new Date(d + 'T00:00:00Z').getUTCDay(); if (wd && wd !== 6) days.push(d); }
+  // ---- 美股財報日 ----
+  // 工廠改（12/26）：Nasdaq 常常掛著不回應（一頁要等 20 秒），以前會把整個行事曆卡住。
+  // 現在台股先顯示，美股在背景查；查不到就用之前查到的，12 小時內不再自動試（手動按重新整理才試）。
+  const US_ETF = new Set(('SPY QQQ VOO VTI IVV VT VXUS VEA VWO VUG VTV VYM VIG VNQ VGT SOXX SMH TLT IEF SHY BND AGG LQD HYG IWM DIA SCHD SCHB SCHG JEPI JEPQ QQQM QLD TQQQ SQQQ SOXL SOXS UPRO SPXL '
+    + 'ARKK GLD IAU SLV USO XLK XLC XLY XLF XLV XLI XLP XLE XLU XLRE XLB EWT EWJ EEM EFA IEMG IEFA ACWI SGOV BIL RSP MGK IBIT').split(' '));
+  /** ETF、基金、指數沒有財報，不用查。Yahoo 報價會說它是什麼（EQUITY＝股票）。 */
+  const hasReport = c => !US_ETF.has(c) && !/^\^/.test(c) && !((Q[c] || {}).it && Q[c].it !== 'EQUITY');
+  const NQ_FRESH = 12 * 3600e3, NQ_PAUSE = 12 * 3600e3, NQ_WAIT = 10e3;
+  const usRow = (date, code, when) => ({ date, code, kind: '財報', k: 'earn', text: when === 'pre' ? '開盤前' : when === 'post' ? '收盤後' : '' });
+  const usDays = () => {   // 接下來 30 個平日
     const out = [];
-    // 工廠加（12/21）：Nasdaq 常連不上（每頁要等 20 秒才放棄，30 頁會卡好幾分鐘）。
-    // 先試第一天：連不上就整個跳過，1 小時內不再試
-    if (cache.get('nqDown', 3600e3)) throw new DataError('Nasdaq 暫時連不上，1 小時後再試');
-    if (!cache.get('nq.' + days[0], 12 * 3600e3)) {
-      try {
-        const j0 = await json(`https://api.nasdaq.com/api/calendar/earnings?date=${days[0]}`, { headers: { Accept: 'application/json, text/plain, */*', Origin: 'https://www.nasdaq.com', Referer: 'https://www.nasdaq.com/' } });
-        cache.set('nq.' + days[0], (((j0 || {}).data || {}).rows || []).map(x => [String(x.symbol || '').replace('.', '-'), x.time]));
-      } catch (e) { cache.set('nqDown', 1); throw new DataError('Nasdaq 暫時連不上，1 小時後再試'); }
-    }
-    const res = await limit(days, 3, async d => {
-      const key = 'nq.' + d, hit = cache.get(key, 12 * 3600e3);
-      if (hit) return hit;
-      const j = await json(`https://api.nasdaq.com/api/calendar/earnings?date=${d}`, { headers: { Accept: 'application/json, text/plain, */*', Origin: 'https://www.nasdaq.com', Referer: 'https://www.nasdaq.com/' } });
-      const rows = (((j || {}).data || {}).rows || []).map(x => [String(x.symbol || '').replace('.', '-'), x.time]);
-      cache.set(key, rows);
-      return rows;
-    });
-    let fails = 0;
-    res.forEach((rows, i) => {
-      if (!rows || rows.__err) { fails++; return; }
-      for (const [s, tm] of rows) if (syms.includes(s)) out.push({ date: days[i], code: s, kind: '財報', k: 'earn', text: /pre/.test(tm || '') ? '開盤前' : /after/.test(tm || '') ? '收盤後' : '' });
-    });
-    if (fails === days.length) throw res[0].__err;
+    for (let i = 0, d = U.tw().iso; i < 42 && out.length < 30; i++, d = U.addDays(d, 1)) { const wd = new Date(d + 'T00:00:00Z').getUTCDay(); if (wd && wd !== 6) out.push(d); }
     return out;
+  };
+  /** 手機裡已經有的（不連網路）。miss＝還有幾格沒有資料，old＝有用到過期的。 */
+  function usSaved(syms) {
+    const ev = [];
+    let miss = 0, old = false;
+    if (hasFinnhub()) {
+      for (const s of syms) {
+        const v = cache.get('ef.' + s, null);
+        if (!v) { miss++; continue; }
+        if (Date.now() - cache.at('ef.' + s) >= NQ_FRESH) old = true;
+        for (const [d, w] of v) ev.push(usRow(d, s, w));
+      }
+      return { ev, miss, old, n: syms.length };
+    }
+    const days = usDays();
+    for (const d of days) {
+      const v = cache.get('nq.' + d, null);
+      if (!v) { miss++; continue; }
+      if (Date.now() - cache.at('nq.' + d) >= NQ_FRESH) old = true;
+      for (const [s, tm] of v) if (syms.includes(s)) ev.push(usRow(d, s, /pre/.test(tm || '') ? 'pre' : /after/.test(tm || '') ? 'post' : ''));
+    }
+    return { ev, miss, old, n: days.length };
+  }
+  const waitMax = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new DataError('等太久沒回應')), ms); })]).finally(() => clearTimeout(t)); };
+  /** Nasdaq 一天一頁。就算我們先不等了，晚一點真的回來還是會存起來下次用。 */
+  function nasdaqDay(d) {
+    const p = json(`https://api.nasdaq.com/api/calendar/earnings?date=${d}`, { headers: { Accept: 'application/json, text/plain, */*', Origin: 'https://www.nasdaq.com', Referer: 'https://www.nasdaq.com/' } })
+      .then(j => { if (!j || !j.data) throw new DataError('沒有資料'); cache.set('nq.' + d, (j.data.rows || []).map(x => [String(x.symbol || '').replace('.', '-'), x.time])); });
+    p.catch(() => {});
+    return waitMax(p, NQ_WAIT);
+  }
+  /** 完全連不上（1）停 12 小時；查到一半斷掉（2）停 1 小時就再補。 */
+  const nqPaused = () => { const v = cache.get('nqDown', null); return !!v && Date.now() - cache.at('nqDown') < (v === 2 ? 3600e3 : NQ_PAUSE); };
+  let usJob = null, usTried = 0;   // 同時只跑一個；手動重試至少隔 2 分鐘
+  /** 背景更新美股財報日（存進快取）。沒有要更新、暫停中都直接回來。 */
+  function usUpdate(syms, force) {
+    if (usJob) return usJob.catch(() => {}).then(() => usUpdate(syms));   // 等前一個做完再看還缺什麼
+    usJob = (async () => {
+      if (hasFinnhub()) {   // 有金鑰：一支一支查（一次查全部會被截掉一部分）
+        const today = U.tw().iso, to = U.addDays(today, 45);
+        const todo = syms.filter(s => !cache.get('ef.' + s, force ? 10 * 60e3 : NQ_FRESH)).slice(0, 50);
+        const res = await limit(todo, 2, async s => {
+          const j = await waitMax(json(`https://finnhub.io/api/v1/calendar/earnings?from=${today}&to=${to}&symbol=${encodeURIComponent(s.replace('-', '.'))}`, { auth: 'finnhub' }), 15e3);
+          if (!j || !Array.isArray(j.earningsCalendar)) throw new DataError('資料格式看不懂');
+          cache.set('ef.' + s, j.earningsCalendar.filter(x => rocDate(x.date)).map(x => [x.date, /^bm/.test(x.hour || '') ? 'pre' : x.hour === 'amc' ? 'post' : '']));   // bmo＝開盤前、amc＝收盤後
+        });
+        const bad = res.find(r => r && r.__err);
+        if (bad) throw bad.__err;
+        return;
+      }
+      const todo = usDays().filter(d => !cache.get('nq.' + d, NQ_FRESH));
+      if (!todo.length) return;
+      if (nqPaused() && !(force && Date.now() - usTried > 120e3)) throw new DataError('Nasdaq 沒有回應');
+      usTried = Date.now();
+      let got = 0, bad = 0;
+      try {
+        await nasdaqDay(todo.shift());   // 先試一頁，不通就不浪費時間
+        got = 1;
+        await limit(todo, 2, async d => { if (bad) return; try { await nasdaqDay(d); } catch (e) { bad++; } });
+        if (bad) throw new DataError('Nasdaq 有幾天沒有回應');
+        localStorage.removeItem('c.nqDown');
+      } catch (e) { cache.set('nqDown', got ? 2 : 1); throw e; }
+      finally {   // 過去的日子用不到了
+        const t = U.tw().iso;
+        Object.keys(localStorage).filter(k => /^c\.nq\.\d{4}-/.test(k) && k.slice(5) < t).forEach(k => localStorage.removeItem(k));
+      }
+    })().finally(() => { usJob = null; });
+    usJob.catch(() => {});
+    return usJob;
   }
   /** 台股財報、月營收的法定最晚公布日（不是每家公司的實際日期）。 */
   function lawDates(fromIso, toIso) {
@@ -509,29 +550,47 @@ const D = (() => {
     }
     return out.filter(e => e.date >= fromIso && e.date <= toIso);
   }
-  /** 你的自選股和持股接下來 45 天的事。回傳 {events, errs}；同時存一份給背景工作（前一天提醒）。 */
-  async function calendar() {
-    const mine = [...new Set(S().watch.concat(S().holdings.map(h => h.code)))];
-    const tw = mine.filter(isTw), us = mine.filter(c => !isTw(c));
+  const calMine = () => [...new Set(S().watch.concat(S().holdings.map(h => h.code)))];
+  const calKey = () => calMine().sort().join(',') + (hasFinnhub() ? '|f' : '');
+  /** 你的自選股和持股接下來 45 天的事。台股查完就先給畫面（onUpd），美股財報日在背景查、好了再給一次。
+      回傳 {events, errs, us, key, at}；us＝none 不用查／wait 查詢中／ok／old 用之前查到的／fail 沒查到。同時存一份給背景工作（前一天提醒）。 */
+  async function calendar(onUpd, force) {
+    const mine = calMine(), key = calKey();
+    const tw = mine.filter(isTw), us = mine.filter(c => !isTw(c) && hasReport(c));
     const today = U.tw().iso, to = U.addDays(today, 45);
     const errs = [];
-    const [dv, cf, ue] = await Promise.all([
+    let usErr = '';
+    const usP = us.length ? usUpdate(us, force).then(() => true, e => { usErr = e.message; return false; }) : null;
+    const [dv, cf] = await Promise.all([
       tw.length ? dividends().catch(e => { errs.push('除權息：' + e.message); return []; }) : [],
       tw.length ? conferences().catch(e => { errs.push('法說會：' + e.message); return []; }) : [],
-      us.length ? usEarnings(us).catch(e => { errs.push('美股財報日：' + e.message); return []; }) : [],
     ]);
     const nm = names();
-    const ev = []
+    const twEv = []
       .concat(dv.filter(x => tw.includes(x.code)).map(x => Object.assign({}, x, { k: 'div', text: [x.cash ? `現金股利 ${+(+x.cash).toFixed(4)} 元` : '', x.stock ? `每張配 ${+(x.stock * 1000).toFixed(2)} 股` : ''].filter(Boolean).join('・') })))
-      .concat(cf.filter(x => tw.includes(x.code)))
-      .concat(ue.map(x => Object.assign({ name: US_ZH[x.code] || '' }, x)))
-      .filter(x => x.date >= today && x.date <= to)
-      .map(x => Object.assign({ name: nm[x.code] || (Q[x.code] || {}).name || '' }, x));
-    const seen = new Set();
-    const uniq = ev.filter(x => { const k = x.date + x.code + x.kind; return !seen.has(k) && seen.add(k); });
-    Native.set('calendar', uniq.map(x => ({ date: x.date, code: x.code, name: x.name, kind: x.kind, text: x.text || '', cash: x.cash || 0 })));
-    const all = uniq.concat(tw.length ? lawDates(today, to) : []).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.code || '~') < (b.code || '~') ? -1 : 1));
-    return { events: all, errs };
+      .concat(cf.filter(x => tw.includes(x.code)));
+    const build = state => {
+      const sv = us.length ? usSaved(us) : { ev: [], miss: 0, old: false, n: 0 };
+      const seen = new Set();
+      const uniq = twEv.concat(sv.ev.map(x => Object.assign({ name: US_ZH[x.code] || '' }, x)))
+        .filter(x => x.date >= today && x.date <= to)
+        .map(x => Object.assign({ name: nm[x.code] || (Q[x.code] || {}).name || '' }, x))
+        .filter(x => { const k = x.date + x.code + x.kind; return !seen.has(k) && seen.add(k); });
+      Native.set('calendar', uniq.map(x => ({ date: x.date, code: x.code, name: x.name, kind: x.kind, text: x.text || '', cash: x.cash || 0 })));
+      const all = uniq.concat(tw.length ? lawDates(today, to) : []).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.code || '~') < (b.code || '~') ? -1 : 1));
+      const st = !us.length ? 'none' : state !== 'fail' ? state : sv.miss === sv.n ? 'fail' : 'old';
+      const out = { events: all, errs, us: st, usErr, key, at: Date.now() };
+      if (st !== 'wait') cache.set('calview', out);
+      return out;
+    };
+    if (usP) {
+      const quick = await Promise.race([usP, new Promise(r => setTimeout(() => r(null), 30))]);   // 不用連網路的（已經有、暫停中）馬上就知道
+      if (quick !== null) return give(build(quick ? 'ok' : 'fail'));
+      give(build('wait'));
+      return give(build(await usP ? 'ok' : 'fail'));
+    }
+    return give(build('none'));
+    function give(o) { if (onUpd) onUpd(o); return o; }
   }
 
   // ════════════ 大盤 ════════════
@@ -654,7 +713,7 @@ const D = (() => {
   }
 
   return { DataError, http, json, limit, rocDate, strip, parseMis, parseYahoo, parseRss, twQuotes, usQuotes, quotes, Q, chart, fx, fxOld, allTw, industries, names,
-    fundamentals, inst, t86, dividends, news, conferences, usEarnings, lawDates, calendar, indices, heatTw, heatUs, heatUsMembers, US_SECT, screen, search, parseCodes,
+    fundamentals, inst, t86, dividends, news, conferences, usUpdate, usSaved, hasReport, lawDates, calendar, calKey, indices, heatTw, heatUs, heatUsMembers, US_SECT, screen, search, parseCodes,
     POPULAR_TW, US_ZH, IND, hasFinnhub, exch, ysym };
 })();
 if (typeof module !== 'undefined') module.exports = D;
