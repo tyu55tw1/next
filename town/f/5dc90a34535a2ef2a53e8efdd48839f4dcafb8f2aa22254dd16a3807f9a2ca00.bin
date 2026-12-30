@@ -1,0 +1,124 @@
+'use strict';
+/* 公司：大樓外面（tw）和辦公樓層（of）。每個人自己照時間上下班，手上的工作跟著影片工廠的步驟走 */
+const OF = (() => {
+  const SEAT = { boss: [3.4, 13.35], claude: [9, 13.35], gemini: [6.2, 8], muse: [9.4, 8], review: [12.6, 8], data: [15.8, 8], kepu: [6.2, 5.4], ghost: [9.4, 5.4], eng: [12.6, 5.4], upload: [15.8, 5.4], comments: [6.2, 2.8] };
+  const NAME = { boss: '老闆', claude: 'Claude', gemini: 'Gemini', muse: 'Muse', review: '審查員', data: '數據分析', kepu: '冷知識部', ghost: '怪談部', eng: '工程師', upload: '上傳員', comments: '留言小編' };
+  const IDLE = { boss: '在看今天的報告', claude: '在核對大家交上來的東西', gemini: '在準備畫圖的提示詞', muse: '在看網路上最近流行什麼', review: '在查資料對不對', data: '在看昨天的影片數據', kepu: '在找明天的廚房冷知識', ghost: '在找民俗故事', eng: '在修程式', upload: '在排明天的上片時間', comments: '在看留言' };
+  // 影片工廠的步驟：先放今天真實跑出來的時間；做成 App 之後換成連線即時狀態
+  const api = { over: false }; let JOBS = [
+    { k: 'kepu', n: '冷知識', s: 541, e: 610, st: [[541, 'script'], [550, 'draw'], [566, 'mix'], [585, 'check'], [608, 'wrap']] },
+    { k: 'ghost', n: '怪談', s: 663, e: 728, st: [[663, 'script'], [674, 'draw'], [681, 'mix'], [687, 'move'], [727, 'wrap']] },
+    { k: 'social', n: '抖音和臉書', s: 800, e: 830, st: [[800, 'post']] }];
+  const DO = { script: [0, '在寫{n}的腳本'], draw: ['gemini', '在畫{n}的圖片'], mix: [1, '在配{n}的旁白'], check: ['review', '在檢查{n}做得對不對'], move: ['gemini', '在讓{n}的畫面動起來'], wrap: ['upload', '在幫{n}寫說明、準備上傳'], post: ['upload', '在排{n}的上片時間'], own: [0, '在忙：{n}'] };
+  function job(m) { for (const j of JOBS) if (m >= j.s && m < j.e) { let q = j.st[0], pv = null; for (const s of j.st) if (m >= s[0] && s !== q) { pv = q; q = s; } const own = s => typeof DO[s[1]][0] === 'number' ? j.k : DO[s[1]][0], d = DO[q[1]]; return { prev: pv && own(pv), who: typeof d[0] === 'number' ? j.k : d[0], say: d[1].replace('{n}', j.n), step: q[1], t: q[0], j }; } return null; }
+  /* ---- 走道 ---- */
+  const N = { lift: [12, -.2], l1: [1.5, 7.5], l2: [2.5, 9.3], bd: [5.4, 9.6], b1: [5.4, 10.85], b2: [4.86, 11.3], b3: [4.86, 13.75], cd: [10.4, 9.6], c1: [10.43, 10.9], c2: [10.43, 13.8], md: [16.4, 9.6], m1: [16.45, 10.8], m2: [16.5, 14.05], pd: [18.85, 9.6], p1: [18.85, 11.0], p2: [18.85, 13.75], p3: [19.92, 13.75], p4: [21.2, 13.75], p5: [21.2, 11.0], v0: [18.6, 5.35], v1: [20.05, 5.4], v2: [20.05, 6.3], v3: [20.4, 8.25], w1: [19.7, 3.72], w2: [20.95, 3.72] }, E = [];
+  const XS = [4.55, 7.8, 11, 14.2, 17.4], YS = [.95, 3.78, 6.38, 8.95, 9.6]; XS.forEach((x, i) => YS.forEach((y, j) => { N[`g${i}${j}`] = [x, y]; if (i) E.push([`g${i - 1}${j}`, `g${i}${j}`]); if (j) E.push([`g${i}${j - 1}`, `g${i}${j}`]); }));
+  E.push(...'lift-g20 lift-g30 l1-l2 l2-g04 l2-g03 g04-bd bd-g14 bd-b1 b1-b2 b2-b3 g14-cd cd-g24 cd-c1 c1-c2 g34-md md-g44 md-m1 m1-m2 g44-pd pd-p1 p1-p2 p2-p3 p3-p4 p1-p5 p5-p4 g42-v0 g41-w1 v0-w1 v0-v1 v1-v2 v2-v3 w1-w2'.split(' ').map(e => e.split('-')));
+  const SP = {}, add = (k, p, near, act, via = [], dir = 0) => { SP[k] = { p, act, dir }; let l = near; via.forEach((v, i) => { const q = `${k}_v${i}`; N[q] = v; E.push([l, q]); l = q; }); N[k] = p; E.push([l, k]); };
+  for (const k in SEAT) { const [x, y] = SEAT[k]; if (k === 'boss') add('s_' + k, SEAT[k], 'b3', 'type', [[4.15, 13.75]]); else if (k === 'claude') add('s_' + k, SEAT[k], 'c2', 'type', [[9.75, 13.8]]); else { const i = XS.findIndex(q => q > x), j = YS.findIndex(q => q > y); add('s_' + k, SEAT[k], `g${i}${j}`, 'type', [[x + .72, y + .95], [x + .72, y + .12]]); const c = XS[i - 1]; add('v_' + k, [x - 1.28, y - .15], `g${i - 1}${j}`, 'talk', [[x - 1.28, y + .95]]); } }
+  E.push(['g03', 's_gemini_v0']); for (const k in SEAT) if (N[`s_${k}_v0`] && N[`v_${k}_v0`]) E.push([`s_${k}_v0`, `v_${k}_v0`]);
+  add('v_boss', [2.3, 11.6], 'b2', 'talk', [[4.4, 11.55]]); add('v_claude', [8.5, 11.55], 'c1', 'talk', [[9.9, 11.4]]);
+  [13.35, 14.4, 15.45].forEach((x, i) => { add('mn' + i, [x, 13.5], 'm2', 'meet', [[x + .53, 14.15], [x + .53, 13.65]]); add('ms' + i, [x, 11.35], 'm1', 'meetn', [[x + .53, 10.72], [x + .53, 11.1]]); }); add('mp', [16.6, 13.3], 'm2', 'present');
+  add('t0', [20, 12.95], 'p3', 'meet', [[20.6, 13.6], [20.6, 13.1]]); add('t1', [20, 11.05], 'p5', 'meetn', [[20.62, 10.95]]); add('t2', [22.4, 12.95], 'p4', 'meet', [[21.8, 13.55], [21.8, 13.1]]); add('t3', [22.4, 11.05], 'p5', 'meetn', [[21.78, 10.95]]);
+  add('cof', [19.92, 13.98], 'p3', 'st', [], 4); add('bo', [21.7, 7.6], 'v3', 'call', [[21.0, 8.25], [21.0, 7.8]]); add('w0', [20.95, 4.2], 'w2', 'coffee'); add('w3', [21.85, 4.2], 'w2', 'call', [[21.85, 3.72]]); add('data', [1.25, 3.4], 'l1', 'st', [[1.25, 6.4]], 6); add('talkA', [18.6, 9.3], 'pd', 'talk');
+  const LINK = {}; for (const [a, b] of E) { const d = Math.hypot(N[a][0] - N[b][0], N[a][1] - N[b][1]); (LINK[a] = LINK[a] || []).push([b, d]); (LINK[b] = LINK[b] || []).push([a, d]); }
+  function route(a, b) { const D0 = { [a]: 0 }, P = {}, Q = new Set([a]); while (Q.size) { let u = null; for (const q of Q) if (u === null || D0[q] < D0[u]) u = q; Q.delete(u); if (u === b) break; for (const [v, d] of LINK[u] || []) if (D0[u] + d < (D0[v] ?? 1e9)) { D0[v] = D0[u] + d; P[v] = u; Q.add(v); } } const r = [b]; while (r[0] !== a) { const p = P[r[0]]; if (!p) return null; r.unshift(p); } return r; }
+  /* ---- 每個人 ---- */
+  const COME = { review: 531, kepu: 533, gemini: 535, eng: 537, muse: 538, upload: 540, comments: 541, ghost: 543, data: 545, boss: 566, claude: 546 }, GO = { boss: 1030, comments: 1081, data: 1083, muse: 1085, kepu: 1086, ghost: 1088, review: 1090, eng: 1096, upload: 1093, gemini: 1099, claude: 1090 };
+  const LUNCH = ['t0', 't1', 't2', 't3', 'w0', 'w3'], EAT = ['kepu', 'gemini', 'comments', 'data', 'ghost', 'muse'], MEET = { claude: 'mp', data: 'mn0', kepu: 'mn1', ghost: 'mn2', review: 'ms0', upload: 'ms1', gemini: 'ms2' };
+  const CREW = Object.keys(SEAT).map(k => ({ k, at: null, path: null, i: 0, p: [0, 0], d: 0, dist: 0, act: 'type', hold: 0, seed: k.length * 1.7 + k.charCodeAt(0) % 7, al: 0 }));
+  const duty = (k, m) => { if (api.over) { const j = job(m); if (j && (j.who === k || j.j.k === k || j.prev === k && m - j.t < 6)) return true; } if (off) { if (!['kepu', 'ghost', 'gemini', 'review', 'upload'].includes(k)) return false; return m >= COME[k] && m < 740 + COME[k] % 9; } return m >= COME[k] && m < GO[k]; };
+  // 現在該在哪、做什麼、說明
+  function plan(c, m) {
+    const k = c.k, j = job(m), seat = 's_' + k;
+    if (j && j.who === k) { if (j.step === 'mix') return ['bo', 'type', j.say]; if (m - j.t < 2.2 && j.step !== 'script') return [seat, 'type', j.say]; return [seat, 'type', j.say]; }
+    if (j && j.t > j.s && m - j.t < (live ? 1.5 : 3) && j.prev === k && j.who !== k && SP['v_' + j.who]) return ['v_' + j.who, 'doc', '把' + j.j.n + '做到一半的東西交給' + NAME[j.who]];
+    if (j && k === 'claude' && m > j.e - 3) return [seat, 'sign', '在核准做好的影片'];
+    if (!off && m >= 615 && m < 645 && MEET[k]) return [MEET[k], SP[MEET[k]].act, k === 'claude' ? '在開會，跟大家說今天的重點' : '在開會'];
+    if (m >= 731 && m < 780) { const i = EAT.indexOf(k); if (i >= 0) return [LUNCH[i], SP[LUNCH[i]].act, i < 4 ? '在茶水間吃午餐' : '在沙發休息']; return [seat, m < 757 ? 'coffee' : 'type', m < 757 ? '在座位上休息' : IDLE[k]]; }
+    if (!off && m >= 1000 && m < 1012 && k === 'data') return ['v_boss', 'talk', '在跟老闆報告數據']; if (!off && m >= 1000 && m < 1012 && k === 'boss') return [seat, 'doc_', '在聽數據報告'];
+    return c.rand && m < c.rand.e && m >= c.rand.s ? c.rand.w : [seat, c.sit || 'type', c.say || IDLE[k]];
+  }
+  const VISIT = { review: ['kepu', 'ghost'], upload: ['gemini', 'review'], muse: ['kepu', 'comments', 'claude'], eng: ['gemini', 'upload'], comments: ['upload', 'claude'], gemini: ['muse', 'claude'], data: ['muse', 'claude'], kepu: ['review', 'ghost'], ghost: ['review', 'gemini'], claude: ['gemini', 'review', 'boss'], boss: ['claude'] };
+  const taken = (s, me) => CREW.some(o => o !== me && (o.path ? o.to : o.at) === s);
+  function dice(c, m) {                  // 沒有正事的時候，自然地走動、倒咖啡、找人討論
+    const k = c.k, r = Math.random(); c.sit = 'type'; c.say = null; c.rand = null; const len = 5 + Math.random() * 9;
+    if (r < .36) { c.rand = null; c.next = m + len; return; }
+    if (r < .48) { c.sit = 'coffee'; c.say = '在喝咖啡，想一下事情'; c.next = m + 4 + Math.random() * 3; return; }
+    if (r < .60) { c.sit = 'call'; c.say = '在講電話'; c.next = m + 5; return; }
+    let w; if (r < .74 && !taken('cof', c)) w = ['cof', 'st', '在茶水間倒咖啡', 4]; else if (r < .92) { const l = VISIT[k].filter(q => { const o = CREW.find(z => z.k === q); return o.at === 's_' + q && !o.path && !taken('v_' + q, c) && !(job(m) && job(m).who === q); }); if (l.length) { const q = l[Math.random() * l.length | 0]; w = ['v_' + q, 'talk', '在跟' + NAME[q] + '討論', 6]; } } else if ((k === 'data' || k === 'boss') && !taken('data', c)) w = ['data', 'st', '在看牆上的數據', 5]; else if (!taken('w0', c) && !taken('w3', c)) w = [Math.random() < .5 ? 'w0' : 'w3', 'coffee', '在沙發休息一下', 6];
+    if (w) c.rand = { s: m, e: m + (w[3] + 1.5) * (live ? .4 : 1), w }; c.next = m + len + 3;
+  }
+  function put(c, m) { c.path = null; if (!duty(c.k, m)) { c.at = null; c.al = 0; return; } const w = plan(c, m); c.at = w[0]; c.act = w[1]; c.txt = w[2]; c.p = N[c.at].slice(); c.al = 1; }
+  function reset(m) { for (const c of CREW) { c.rand = null; c.sit = null; c.say = null; c.next = m + 1 + c.seed; put(c, m); } WK.length = 0; ocar = { s: ownCarIn(m) ? 'park' : 'gone', t: 0 }; lastM = m; }
+  function go(c, to) { const r = route(c.at, to); if (!r) { c.at = to; c.p = N[to].slice(); return; } c.path = r; c.i = 0; c.to = to; }
+  let lastM = 0;
+  function step(dt, m) {
+    if (Math.abs(m - lastM) > 20) reset(m); lastM = m;
+    for (const c of CREW) {
+      const on = duty(c.k, m);
+      if (c.at === null && !c.path) { if (!on || WK.some(z => z.key === c.k + 0)) continue; c.at = 'lift'; c.p = N.lift.slice(); c.al = 1; }
+      if (!c.path) {
+        if (!on) { if (c.at !== 'lift') go(c, 'lift'); else { c.at = null; const P = OW[ROAD[c.k]]; WK.push({ key: c.k + 1, k: c.k, P: P.slice().reverse(), s: 0, L: plen(P), d: 0, p: P[P.length - 1] }); continue; } c.txt = '下班了，準備回家'; }
+        else { if (m > (c.next || 0) && !c.rand) dice(c, m); if (c.rand && m >= c.rand.e) c.rand = null; const w = plan(c, m); if (w[0] !== c.at) { if (!taken(w[0], c) || w[0][0] === 's') { go(c, w[0]); c.txt = c.at === 'lift' ? '剛到公司' : w[2].startsWith('在') ? '走過去，' + w[2].slice(1) : w[2]; c.pend = w; } } else { c.act = w[1]; c.txt = w[2]; } }
+      }
+      c.al = Math.min(1, c.al + dt * 2);
+      if (c.path) {
+        let s = 1.25 * dt * (c.slow || 1), blk = false; const nx = c.path[c.i + 1] && N[c.path[c.i + 1]];
+        if (nx) { const ux = nx[0] - c.p[0], uy = nx[1] - c.p[1], l = Math.hypot(ux, uy) || 1; for (const o of CREW) if (o !== c && o.path && o.al > .5) { const ax = o.p[0] - c.p[0], ay = o.p[1] - c.p[1], f = (ax * ux + ay * uy) / l, g = Math.hypot(ax, ay); if (f > 0 && g < .75 && CREW.indexOf(o) < CREW.indexOf(c)) blk = true; } }
+        c.wait = blk ? (c.wait || 0) + dt : 0; if (blk && c.wait < 1.6) { c.stop = true; continue; } c.stop = false; c.dist += s;
+        while (s > 0 && c.path) { const b = c.path[c.i + 1]; if (!b) { c.at = c.to; c.path = null; if (c.pend && c.pend[0] === c.at) { c.act = c.pend[1]; c.txt = c.pend[2]; } c.pend = null; break; } const q = N[b], dx = q[0] - c.p[0], dy = q[1] - c.p[1], l = Math.hypot(dx, dy); if (l > .02) c.d = d4(dx, dy); if (l <= s) { c.p = q.slice(); c.i++; s -= l; } else { c.p[0] += dx / l * s; c.p[1] += dy / l * s; s = 0; } }
+      }
+    }
+    outside(dt, m);
+  }
+  const d4 = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 6) : dy > 0 ? 4 : 0;
+  /* ---- 大樓外面：走路來上班、下班，Claude 自己開車 ---- */
+  const DX = 17, WK = []; let ocar = { s: 'gone', t: 0 }; const ARR = 538, LEV = 1096, ownCarIn = m => !off && m >= ARR && m < LEV;
+  const OW = { S: [[-16, -5.9], [7.6, -5.9], [7.6, -3.3], [12, -1.2], [12, 5.8]], B: [[21.2, -6.3], [14.1, -6.3], [14, -3.4], [12.6, -1.2], [12.6, 5.8]], E: [[44, -6.3], [14.3, -6.3], [14.2, -3.4], [12.4, -1.2], [12.4, 5.8]], P: [[30.35, -2.3], [27, -2.2], [27, -3.95], [14, -3.95], [12.8, -1.2], [12.8, 5.8]] }, ROAD = { review: 'B', kepu: 'S', gemini: 'E', eng: 'S', muse: 'B', upload: 'B', comments: 'S', ghost: 'E', data: 'B', boss: 'E', claude: 'P' };
+  const plen = P => { let s = 0; for (let i = 1; i < P.length; i++) s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return s; };
+  function outside(dt, m) {
+    for (const c of CREW) { const k = c.k, P = OW[ROAD[k]], T = plen(P) / 1.25 * rate, a = COME[k], w = off && !duty(k, a + 1); if (w) continue;
+      for (const [t0, back] of [[a - T, 0]]) { const key = k + back; if (m >= t0 && m < t0 + T && !WK.some(z => z.key === key)) WK.push({ key, k, P: back ? P.slice().reverse() : P, s: (m - t0) / T * plen(P), L: plen(P), d: 0, p: P[0] }); } }
+    for (let i = WK.length; i--;) { const w = WK[i]; w.s += 1.25 * dt; if (w.s >= w.L) { WK.splice(i, 1); continue; } let s = w.s; for (let j = 1; j < w.P.length; j++) { const A = w.P[j - 1], B = w.P[j], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (s <= l) { w.p = [mix(A[0], B[0], s / l), mix(A[1], B[1], s / l)]; w.d = d4(B[0] - A[0], B[1] - A[1]); break; } s -= l; } }
+    const inn = ownCarIn(m); if (inn && ocar.s === 'gone' && clearW(15, 80)) ocar = { s: 'back', t: 0 }; if (!inn && ocar.s === 'park' && !off && clearW(18, 52)) ocar = { s: 'go', t: 0 };
+    if (ocar.s === 'back' && (ocar.t += dt / 12) >= 1) ocar = { s: 'park', t: 0 }; if (ocar.s === 'go' && (ocar.t += dt / 9) >= 1) ocar = { s: 'gone', t: 0 };
+  }
+  function ownCar() { const o = car; car = ocar; const r = carAt(); car = o; return r && [r[0] + DX, r[1], r[2]]; }
+  /* ---- 畫 ---- */
+  const RM = [['boss', 0, 10.2, 6.5, 15, [1, .84, .64, .75]], ['claude', 6.5, 10.2, 11.4, 15, [1, .87, .72, .85]], ['meet', 11.4, 10.2, 17.5, 15, [1, .93, .84, .8]], ['rest', 17.5, 10.2, 24, 15, [1, .86, .68, .75]], ['booth', 19.3, 5.9, 23.6, 9, [1, .84, .7, .8]], ['rest', 18.6, 0, 24, 5.4, [1, .82, .62, .6]]];
+  const roomOf = p => { for (const r of RM) if (p[0] >= r[1] && p[1] >= r[2] && p[0] < r[3] && p[1] < r[4]) return r; return null; };
+  const LV = { work: 0, boss: 0, claude: 0, meet: 0, rest: 0, booth: 0, scr: .35 };
+  function lights(dt, g, S0) {
+    const dayk = 1 - .45 * S0.day, busy = {}; for (const c of CREW) if (c.at !== null || c.path) { const r = roomOf(c.p); busy[r ? r[0] : 'work'] = 1; }
+    const any = CREW.some(c => c.at !== null || c.path); for (const k in LV) { let w = k === 'scr' ? (any ? 1 : .35) : k === 'work' ? (any ? 1 : .06) : busy[k] ? 1 : 0; w *= k === 'scr' ? 1 : dayk; LV[k] += (w - LV[k]) * Math.min(1, dt * 3); if (Math.abs(w - LV[k]) < .004) LV[k] = w; g(k, [LV[k], LV[k], LV[k]]); }
+    const late = min < 330 || min > 1380 ? .3 : 1, w = sm(.2, .7, 1 - S0.day) * late; if (scene === 'of') { const d = S0.day; g('win', [d, d, d]); g('all', [LV.work, LV.work, LV.work]); } else g('win', [w, w, w]);
+  }
+  function lit(p) { const o = [0, 0, 0], r = roomOf(p); for (let i = 0; i < 3; i++) o[i] = S0.sky[i] * .72 + S0.sun[i] * .8; const c = r ? r[5] : [1, .95, .87, .8], v = r ? LV[r[0]] : LV.work; for (let i = 0; i < 3; i++) o[i] += c[i] * c[3] * v + (r ? 0 : 0); return o; }
+  function litOut(p) { const o = [0, 0, 0], s = W.street[0], w = scene === 'of' ? LV.work * (1 - S0.day) : W.win[0]; for (let i = 0; i < 3; i++) o[i] = S0.sky[i] * .72 + S0.sun[i] * .8; let e = 0; for (const [x, y] of [[1.2, -7.95], [16.9, -7.95], [28, -7.95], [-5.5, -12.95], [9, -12.95], [23, -12.95], [33, -.5]]) e += 3.4 / ((p[0] - x) ** 2 + (p[1] - y) ** 2 + 14); const h = w * .30 * Math.exp(-Math.max(0, 5 - p[1]) * .16) * (p[0] > -2 && p[0] < 26 ? 1 : .3); return [o[0] + s * e + h, o[1] + s * e * .74 + h * .84, o[2] + s * e * .46 + h * .62]; }
+  const CN = { type: 'otype', call: 'ocall', coffee: 'ocoffee', talk: 'otalk', present: 'opresent', doc: 'odoc', sign: 'osign', doc_: 'otype' }, TM = { type: 1.7, call: 3.2, coffee: 4.2, talk: 3, present: 3.4, doc: 3.6, sign: 3, meet: 3.4, meetn: 3.2, st: 4 }, SITS = new Set(['type', 'call', 'coffee', 'meet', 'meetn', 'sign', 'doc_']), CL = {};
+  const cnt = n => { if (CL[n] === undefined) { let i = 0; while (META.spr[`${n}_${String(i).padStart(2, '0')}`]) i++; CL[n] = i; } return CL[n]; }, fr = (q, n) => String(Math.floor(((q % 1) + 1) % 1 * n)).padStart(2, '0');
+  function sprite(c, act, d, dist, p, l) {
+    const k = c.k, cl = k === 'claude'; let n, q;
+    if (act === 'walk') { n = cl ? `suit_${d}` : `${k}_walk${d}`; q = dist / 1.55; } else { if (act === 'st') n = `${k}_st${d}`; else n = cl ? (CN[act] || `claude_${act}`) : `${k}_${act === 'sign' || act === 'doc_' ? 'type' : act}`; q = anim / (TM[act] || 3) + (c.seed || 0) * .37; }
+    const m = cnt(n); if (m) spr(META.crew[n] || 'man', `${n}_${fr(q, m)}`, p, l, act === 'walk' || act === 'st' || act === 'talk' || act === 'present' ? .03 : .06, c.al ?? 1);
+  }
+  function draw() {
+    const caps = new Float32Array(48), dr = []; let n = 0;
+    if (scene === 'of') {
+      for (const c of CREW) { if (c.at === null && !c.path) continue; const mv = c.path && !c.stop, act = c.path ? (c.stop ? 'st' : 'walk') : c.at === 'lift' ? 'st' : c.act, P = [c.p[0], c.p[1], Z], d = c.path ? c.d : c.at === 'lift' ? 4 : SP[c.at] ? SP[c.at].dir : 0; if (n < 12) caps.set([P[0], P[1], Z, (SITS.has(act) ? 1.3 : 1.72) * (c.al > .5 ? 1 : 0)], n++ * 4); dr.push([dot(P, D), () => sprite(c, act, d, c.dist, P, lit(P))]); }
+    }
+    {                                   // 外面的車和走路的人；在辦公室場景裡，廣場往南移 6 公尺
+      const y0 = scene === 'of' ? -6 : 0, cs = TR.map(c => [c.x, LANE[c.d] + y0, c.d === 'W' ? Math.PI / 2 : -Math.PI / 2, c.h - .1, 1]), o = ownCar(); if (o) cs.unshift([o[0], o[1] + y0, o[2], 1.85, ocar.s === 'park' ? 0 : 1]);
+      for (const w of WK) { const P = [w.p[0], w.p[1] + y0, w.p[1] > 5.9 ? .15 : .1]; if (n < 12) caps.set([P[0], P[1], .1, 1.72], n++ * 4); dr.push([dot(P, D), () => sprite({ k: w.k, seed: 0 }, 'walk', w.d, w.s, P, litOut(w.p))]); }
+      if (o) dr.push([dot([o[0], o[1] + y0, 0], D), () => spr('car', 'car_' + String(clamp(Math.round(o[2] / (Math.PI / 24)), 0, 12)).padStart(2, '0'), [o[0], o[1] + y0, o[1] > -6.9 ? .108 : .012], litOut(o), .03)]);
+      for (const c of TR) { const P = [c.x, LANE[c.d] + y0, .012]; dr.push([dot(P, D), () => spr('car', `tr_${c.k}_${c.d}`, P, litOut([c.x, LANE[c.d]]), .03)]); }
+      if (scene === 'of') { bg('ofo', 1, caps, cs); bg('of', 1, caps, cs); } else bg('tw', 1, caps, cs);
+    }
+    dr.sort((a, b) => a[0] - b[0]).forEach(d => d[1]());
+  }
+  function pick(q) { let best = null, bd = 1e9; for (const c of CREW) { if (c.at === null && !c.path) continue; const s = scr([c.p[0], c.p[1], Z + (c.path || !SITS.has(c.act) ? .9 : .75)]), a = Math.abs(q[0] - s[0]), b = Math.abs(q[1] - s[1]); if (a < .42 && b < .85 && a + b < bd) { bd = a + b; best = c; } } return best; }
+  const status = () => { const j = job(min); if (scene === 'tw') return CREW.some(c => c.at !== null || c.path) ? `公司裡有 ${CREW.filter(c => c.at !== null || c.path).length} 個人，點大樓看裡面` : '公司沒有人'; if (j) return `${NAME[j.who]}${j.say}`; const n = CREW.filter(c => c.at !== null || c.path).length; return n ? `辦公室有 ${n} 個人` : '大家都下班了'; };
+  return Object.assign(api, { live: false, ownCar, step, reset, lights, draw, pick, status, NAME, CREW, N, E, SP, route, job, setJobs: j => { JOBS = j; }, WK, get car() { return ocar; }, duty, LV, SITS });
+})();
