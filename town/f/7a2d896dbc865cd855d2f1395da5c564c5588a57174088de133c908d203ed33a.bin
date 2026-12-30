@@ -1,0 +1,184 @@
+'use strict';
+/* 整個社區：大家從家裡走到公司、下班去買東西或運動再回家；車子看紅綠燈、讓行人；火車進站 */
+const MP = (() => {
+  const PT = 32.4, X = i => PT * i + (i >= 0 ? 8 : 0) + (i >= 3 ? 14 : 0), Y = j => PT * j, XC = i => X(i) + 28.2 + (i === -1 ? 8 : 0), YC = j => Y(j) + 28.2;
+  const NAMES = { library: '圖書館', kepu: '冷知識部的天文台', music: '作曲部的家', mrt: '小鎮車站', boss: '老闆的別墅', ghost: '怪談部的鬼屋', market: '鮮生活超市', novel: '小說部的紅磚屋', comments: '留言小編的公寓', store: '小鎮超商', hq: '公司', data: '數據分析的家', review: '審查員的家', food: '美食街', park: '中央公園', eng: '工程師的工坊', claude: 'Claude 的家', gym: '運動中心', gemini: 'Gemini 的家', muse: 'Muse 的家', clinic: '診所', sleep: '助眠部的月亮屋', laundry: '洗衣店', parking: '停車場', upload: '上傳員的家', police: '派出所', temple: '福德宮' };
+  const POS = { library: [-2, 2], kepu: [-1, 3], music: [0, 4], mrt: [-1, 2], boss: [0, 3], ghost: [1, 4], muse: [-1, 1], novel: [0, 2], park: [2, 3], store: [0, 1], hq: [1, 2], comments: [1, 3], review: [0, 0], food: [1, 1], data: [2, 2], market: [1, 0], claude: [2, 1], gym: [3, 2], eng: [1, -1], sleep: [2, 0], clinic: [3, 1], gemini: [2, -1], laundry: [3, 0], parking: [4, 1], temple: [2, -2], upload: [3, -1], police: [4, 0] };
+  const TALL = { hq: 19, ghost: 14, music: 11, comments: 15, upload: 15, sleep: 10, novel: 10, kepu: 11, eng: 9, park: 1, parking: 1, temple: 9 }, AT = {}; for (const k in POS) AT[POS[k]] = k;
+  const WHO = Object.keys(OF.NAME), HERE = { review: 531, kepu: 533, gemini: 535, eng: 537, muse: 538, upload: 540, comments: 541, ghost: 543, data: 545, boss: 566, claude: 546 }, LEFT = { boss: 1030, comments: 1081, data: 1083, muse: 1085, kepu: 1086, ghost: 1088, review: 1090, eng: 1096, upload: 1093, gemini: 1099, claude: 1100 };
+  const DRIVE = { claude: 'own', boss: 'grey' };
+  let Yd = null, clock = 0;
+  /* ---- 人行道網 ---- */
+  const N = {}, G = {}, link = (a, b, k) => { const l = Math.hypot(N[a][0] - N[b][0], N[a][1] - N[b][1]); (G[a] = G[a] || []).push([b, l, k]); (G[b] = G[b] || []).push([a, l, k]); };
+  function graph() {
+    const I0 = -3, I1 = 5, J0 = -4, J1 = 5, id = (i, j, c) => `${i},${j},${c}`;
+    for (let i = I0; i <= I1; i++) for (let j = J0; j <= J1; j++) { const x = X(i), y = Y(j); [[-.35, -.35], [24.35, -.35], [24.35, 24.35], [-.35, 24.35]].forEach((d, c) => N[id(i, j, c)] = [x + d[0], y + d[1]]); for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) if (!(i === -1 && j === 2 && a === 1)) link(id(i, j, a), id(i, j, b)); }
+    for (let i = I0; i <= I1; i++) for (let j = J0; j <= J1; j++) {
+      if (i < I1) for (const [a, b, q] of [[1, 0, j - 1], [2, 3, j]]) { const A = id(i, j, a), B = id(i + 1, j, b), k = { ax: 'x', i, j: q }; if (i === -1) { const m = id(i, j, 'm' + a); N[m] = [.62, N[A][1]]; link(A, m, { rail: 1, y: N[A][1] }); link(m, B, k); } else link(A, B, k); }
+      if (j < J1) { if (i !== 3) link(id(i, j, 3), id(i, j + 1, 0), { ax: 'y', i: i - 1, j }); if (i !== -1) link(id(i, j, 2), id(i, j + 1, 1), { ax: 'y', i, j }); }
+    }
+    for (const k in Yd.lots) { const l = Yd.lots[k]; N['g:' + k] = l.g; link('g:' + k, id(l.i, l.j, 0)); link('g:' + k, id(l.i, l.j, 1)); }
+  }
+  function walk(a, b) {                 // 地塊 a 的門口 → 地塊 b 的門口
+    const s = 'g:' + a, t = 'g:' + b, D0 = { [s]: 0 }, P = {}, Q = new Set([s]); while (Q.size) { let u = null; for (const q of Q) if (u === null || D0[q] < D0[u]) u = q; Q.delete(u); if (u === t) break; for (const e of G[u]) { const d = D0[u] + e[1] + (e[2] ? 5 : 0); if (d < (D0[e[0]] ?? 1e9)) { D0[e[0]] = d; P[e[0]] = [u, e[2]]; Q.add(e[0]); } } }
+    const r = []; let u = t, k = null; while (u) { r.unshift([N[u][0], N[u][1], .1, k]); if (u === s) break; k = P[u][1]; u = P[u][0]; } return r;
+  }
+  const TC = {};
+  function trip(a, sa, b, sb) { const key = [a, sa, b, sb].join(); if (TC[key]) return TC[key]; const A = Yd.lots[a].p[sa], B = Yd.lots[b].p[sb]; let P; if (a === b) P = [...A.slice().reverse(), ...B.slice(1)].map(q => [...q, null]); else P = [...A.slice(1).reverse().map(q => [...q, null]), ...walk(a, b), ...B.slice(1).map(q => [...q, null])]; let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return TC[key] = { P, L }; }
+  /* ---- 紅綠燈：南北 14 秒、東西 14 秒，中間都紅 ---- */
+  const sig = (i, j) => { const t = (clock + i * 7 + j * 11 + 700) % 36; return t < 14 ? ['y', 14 - t] : t < 18 ? ['', 0] : t < 32 ? ['x', 32 - t] : ['', 0]; };
+  /* ---- 火車 ---- */
+  const TX = -4.8, TY = 76.8, TP = 118; function train(t = clock) { if (min > 30 && min < 330) return null; const n = Math.floor(t / TP), dir = n % 2 ? -1 : 1; let q = t - n * TP; const v = 14, d0 = 280, br = v, c1 = (d0 - 98) / v; let s, mv = 1; if (q < c1) s = -d0 + v * q; else if (q < c1 + br) { q -= c1; s = -98 + v * q - q * q / 2; } else if (q < c1 + br + 16) { s = 0; mv = q > c1 + br + 12 ? 2 : 0; } else if (q < c1 + br * 2 + 16) { q -= c1 + br + 16; s = q * q / 2; } else { s = 98 + v * (q - c1 - br * 2 - 16); if (s > d0) return null; } return { y: TY + dir * s, dir, mv }; }
+  function near(y) { const a = train(); if (!a) { const b = train(clock + 5); return b ? Math.abs(b.y - y) < 40 : false; } if (!a.mv) return Math.abs(a.y - y) < 14.2; const f = (y - a.y) * a.dir; return f > -15 && f < (a.mv === 2 ? 30 : 13.4 + 105); }
+  /* ---- 車 ---- */
+  const HL = { own: 1.95, white: 1.95, grey: 1.95, blue: 1.95, taxi: 1.95, van: 2.75, bus: 5.15 }, CARS = []; let RIN = [], uid = 0;
+  function smooth(Q) {                  // 折線 → 圓角、每 0.5 公尺一點
+    const out = [], push = (x, y) => { const l = out[out.length - 1]; if (!l || Math.hypot(l[0] - x, l[1] - y) > .02) out.push([x, y]); };
+    let c = Q[0]; for (let i = 1; i < Q.length; i++) { const b = Q[i], n = Q[i + 1], line = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(l / .5)); for (let k = 0; k <= m; k++) push(mix(p[0], q[0], k / m), mix(p[1], q[1], k / m)); }; if (!n) { line(c, b); break; } const u = [b[0] - c[0], b[1] - c[1]], w = [n[0] - b[0], n[1] - b[1]], lu = Math.hypot(...u), lw = Math.hypot(...w), cr = u[0] * w[1] - u[1] * w[0], R = Math.min(cr > 0 ? 4.6 : 3.1, lu * .9, lw * .55), p0 = [b[0] - u[0] / lu * R, b[1] - u[1] / lu * R], p1 = [b[0] + w[0] / lw * R, b[1] + w[1] / lw * R]; line(c, p0); for (let k = 1; k <= 12; k++) { const a = k / 12 * Math.PI / 2, f = 1 - Math.sin(a), g = 1 - Math.cos(a); push(b[0] + (p0[0] - b[0]) * f + (p1[0] - b[0]) * g, b[1] + (p0[1] - b[1]) * f + (p1[1] - b[1]) * g); } c = p1; }
+    let s = 0; return out.map((p, i) => { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)]; if (i) s += Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]); return [p[0], p[1], Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])), s]; });
+  }
+  function mk(kind, Q, o = {}) {
+    const P = smooth(Q), c = { id: uid++, k: kind, h: HL[kind], P, L: P[P.length - 1][3], s: 0, v: 0, top: 7.5 + Math.random() * 1.5, w: 0, stop: [], al: 1, ...o }; const inb = {};
+    for (const p of P) for (let i = -10; i <= 13; i++) { const dx = p[0] - XC(i); if (Math.abs(dx) > 14) continue; for (let j = -11; j <= 13; j++) { const dy = p[1] - YC(j); if (Math.abs(dy) > 5) continue; const ax = Math.abs(Math.sin(p[2])) > .7 ? 'x' : 'y', lo = i === -1 && ax === 'x' ? -12.4 : -4.6, k = i + ',' + j, on = dx > lo && dx < 4.6 && Math.abs(dy) < (ax === 'x' ? 2.7 : 4.6) && (ax === 'x' || Math.abs(dx) < 2.7); if (on && !inb[k]) { inb[k] = 1; c.stop.push({ s: p[3] - .4, i, j, ax, west: dx > 0 }); } } }
+    for (const q of c.stop) q.turn = Math.abs(Math.sin(at(P, q.s + 13.5 + (q.i === -1 && q.ax === 'x' && !q.west ? 7.8 : 0))[2] - at(P, q.s)[2])) > .4;
+    CARS.push(c); return c;
+  }
+  function at(P, s) { for (const p of P) if (p[3] >= s) return p; return P[P.length - 1]; }
+  const pos = (c, s) => { const n = c.P.length; let i = clamp(Math.round(s / c.L * (n - 1)), 0, n - 1); while (i > 0 && c.P[i][3] > s) i--; while (i < n - 1 && c.P[i + 1][3] <= s) i++; const a = c.P[i], b = c.P[Math.min(n - 1, i + 1)], l = b[3] - a[3], t = l > 0 ? clamp((s - a[3]) / l, 0, 1) : 0; let d = b[2] - a[2]; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; return [mix(a[0], b[0], t), mix(a[1], b[1], t), a[2] + d * t]; };
+  let LANES = null; const seen = (x, y, m) => { const s = scr([x, y, 0]), r = rect(META.depth[api.ring] ? api.ring : 'mp'); return s[0] > r[0] - m && s[0] < r[2] + m && s[1] > r[1] - m && s[1] < r[3] + m; };
+  let lk = ''; function lanes() { LANES = []; lk = api.ring; const add = (ax, n, dir, f) => { let a = null, b = null; for (let t = -350; t <= 450; t += 2) if (seen(...f(t), 0)) { a = a ?? t; b = t; } if (a !== null && b - a > 40) LANES.push({ ax, n, dir, a: a - 14, b: b + 14, f }); };
+    for (let i = -9; i <= 12; i++) for (const d of [1, -1]) add('y', i, d, t => [XC(i) + 1.4 * d, t]); for (let j = -10; j <= 12; j++) for (const d of [1, -1]) add('x', j, d, t => [t, YC(j) - 1.4 * d]); }
+  function randCar(any) {
+    const l = LANES[Math.random() * LANES.length | 0], Q = [l.f(l.dir > 0 ? l.a : l.b)]; let cur = l, at = l.dir > 0 ? l.a : l.b;
+    for (let n = 0; n < 2 && Math.random() < .55; n++) { const C = LANES.filter(o => { if (o.ax === cur.ax) return false; const t = o.ax === 'y' ? XC(o.n) : YC(o.n), u = cur.ax === 'y' ? XC(cur.n) : YC(cur.n); return (t - at) * cur.dir > 24 && t > cur.a + 20 && t < cur.b - 20 && u > o.a + 16 && u < o.b - 16; }); if (!C.length) break; const o = C[Math.random() * C.length | 0], p = o.ax === 'y' ? [XC(o.n) + 1.4 * o.dir, cur.f(0)[1]] : [cur.f(0)[0], YC(o.n) - 1.4 * o.dir]; Q.push(p); at = o.ax === 'y' ? p[1] : p[0]; cur = o; }
+    Q.push(cur.f(cur.dir > 0 ? cur.b : cur.a)); let q = Math.random() * 24.4, K = 'white'; for (const [k, w] of [['white', 6], ['grey', 6], ['blue', 3.5], ['taxi', 4], ['van', 3], ['bus', 1.9]]) { q -= w; if (q < 0) { K = k; break; } } if (K === 'bus' && (Q.length > 2 || CARS.some(c => c.k === 'bus'))) K = 'white';
+    const c = mk(K, Q); c.s = any ? Math.random() * c.L * .9 : 0; c.v = 6; const p = pos(c, c.s), bad = CARS.some(o => o !== c && Math.hypot(pos(o, o.s)[0] - p[0], pos(o, o.s)[1] - p[1]) < o.h + c.h + 5) || c.stop.some(q => any && c.s > q.s - 3 && c.s < q.s + 16); if (bad) CARS.pop();
+  }
+  const many = () => { const q = min / 60; return 1.7 * (q < 5.3 || q > 23.6 ? 4 : (q > 7 && q < 9.3) || (q > 17 && q < 19.3) ? 24 : q > 21.6 || q < 6.4 ? 9 : 17); };
+  const p0 = c => c.p[2];
+  function drive(dt) {
+    for (const c of CARS) { const p = pos(c, c.s); c.p = p; c.f = [-Math.sin(p[2]), -Math.cos(p[2])]; }
+    const cross = PEOPLE.filter(o => o.trip && o.seg && (o.seg.ax || o.seg.drv)), tr = train();
+    for (const c of CARS) {
+      let lim = 99, why = null; if (c.hold) { c.v = 0; continue; } const past = c.s + c.h;
+      for (const q of c.stop) { if (q.s < past - 1.3) continue; const g = q.s - past; if (g > 22) break; const [ax, left] = sig(q.i, q.j), red = ax !== q.ax || left < .6 || (q.i === -1 && q.ax === 'x' && near(YC(q.j))); const long = q.i === -1 && q.ax === 'x' && !q.west; let no = red || (long && left < 5.5); let bx = false; if (g < 9) for (const o of CARS) if (o !== c && o.box && !(c.box === q && c.bt <= o.bt) && o.box.i === q.i && o.box.j === q.j && (o.box.ax !== q.ax || long || q.turn || o.box.turn) && !(o.box.ax === q.ax && !q.turn && !long && Math.cos(o.p[2] - p0(c)) > .8 && !o.box.turn)) { bx = true; break; } if ((bx && g > -1.25) || (no && g > (red ? c.v * c.v / 13 - .3 : -.1))) lim = Math.min(lim, Math.max(0, g)); break; }
+      { const old = c.box; c.box = null; for (const q of c.stop) if (past > q.s - .3 && (c.v > .3 || old === q) && c.s - c.h < q.s + 11 + (q.i === -1 && q.ax === 'x' ? 7.8 : 0)) c.box = q; if (c.box && c.box !== old) c.bt = clock + c.id * 1e-6; }
+      const go = c.v * 1.4 + 4; for (let d = .3; d < go && d < lim + .5; d += .8) { const q = pos(c, past + d), s = past + d; if (s > c.L) break; let hit = false;
+        for (const o of CARS) { if (o === c || o.hold) continue; const x = q[0] - o.p[0], y = q[1] - o.p[1]; if (x * x + y * y > 40) continue; const u = Math.abs(x * o.f[0] + y * o.f[1]), w = Math.abs(x * o.f[1] - y * o.f[0]); if (u < o.h + .9 && w < 1.75) { if (o.w > 1 && c.w > 3 && o.block === c.id && c.id < o.id) continue; if (c.w > 25) continue; hit = true; why = o.id; break; } }
+        if (!hit) for (const o of c.own ? PEOPLE : cross) if (o.trip && Math.hypot(q[0] - o.p[0], q[1] - o.p[1]) < 2.1) { hit = true; why = 'p'; break; }
+        if (!hit && tr && q[0] > -8 && q[0] < 1 && !(c.p[0] > -8 && c.p[0] < 1 && Math.abs(c.f[0]) > .7) && near(q[1])) hit = true;
+        if (hit) { lim = Math.min(lim, Math.max(0, d - 1.1)); break; } }
+      c.block = why; const i = Math.min(c.P.length - 1, Math.round((c.s + 2) / c.L * (c.P.length - 1))), h1 = pos(c, c.s + 4)[2] - pos(c, c.s)[2], turn = Math.abs(Math.sin(h1)) > .12; let top = turn ? 3.6 : c.top; if (c.own && c.L - c.s < 9) top = Math.min(top, 2.6); if (c.own && c.s < 5) top = Math.min(top, 2.4);
+      const v = Math.min(top, Math.sqrt(2 * 4 * Math.max(0, lim - .2))); c.v = v < c.v ? Math.max(v, c.v - 9 * dt) : Math.min(v, c.v + 2.4 * dt); c.w = c.v < .15 ? c.w + dt : 0; c.s += c.v * dt;
+    }
+    for (let i = CARS.length; i--;) { const c = CARS[i]; if (c.s >= c.L - .05) { CARS.splice(i, 1); if (c.done) c.done(); } }
+    if (LANES && lk !== api.ring) lanes(); if (LANES && CARS.length < many() && Math.random() < dt * 1.5) randCar(false);
+  }
+  // 老闆和 Claude 開車：家裡車道 ↔ 公司地下停車場
+  const HQX = X(1) + 21.6, GAR = { claude: [X(2) + 20.3, Y(1) + 5, 0], boss: [X(0) + 22.3, Y(3) + 6, 2] };
+  function road(k, home) { const g = GAR[k], a = YC(g[2]), xo = XC(1) + 1.4, xb = XC(0) - 1.4, y1 = YC(1); if (k === 'boss') { const xw = XC(-1) - 1.4; return home ? [[HQX, Y(2) + 9], [HQX, y1 + 1.4], [XC(0) + 1.4, y1 + 1.4], [XC(0) + 1.4, a + 1.4], [g[0], a + 1.4], [g[0], g[1]]] : [[g[0], g[1]], [g[0], a + 1.4], [xw, a + 1.4], [xw, y1 - 1.4], [HQX, y1 - 1.4], [HQX, Y(2) + 9]]; } return home ? [[HQX, Y(2) + 9], [HQX, y1 + 1.4], [xb, y1 + 1.4], [xb, a - 1.4], [g[0], a - 1.4], [g[0], g[1]]] : [[g[0], g[1]], [g[0], a + 1.4], [xo, a + 1.4], [xo, y1 + 1.4], [HQX, y1 + 1.4], [HQX, Y(2) + 9]]; }
+  /* ---- 每個人的一天 ---- */
+  const hs = (k, n) => { let h = n * 131 + 7; for (const c of k) h = (h * 31 + c.charCodeAt(0)) % 9973; return h / 9973; };
+  const EVE = { comments: [['food', 'b', 'st', '在美食街買晚餐', 24]], data: [['gym', 'd', 'in', '在運動中心健身', 40]], muse: [['market', 'd', 'in', '在超市買菜', 26]], kepu: [['library', 'd', 'in', '在圖書館找資料', 45]], ghost: [['temple', 'd', 'st', '在福德宮拜拜', 16]], review: [['store', 'd', 'in', '在超商買東西', 12]], eng: [['food', 'a', 'st', '在美食街吃麵', 30]], gemini: [['park', 'l0', 'walk', '在公園散步', 30]], upload: [['laundry', 'd', 'in', '在洗衣店拿衣服', 14]], boss: [], claude: [] };
+  const HOL = { comments: [[570, 'market', 'd', 'in', '在超市買菜', 40], [840, 'park', 'l0', 'walk', '在公園散步', 45]], data: [[540, 'gym', 't0', 'run', '在運動中心跑操場', 40], [720, 'food', 'c', 'st', '在美食街吃午餐', 45], [945, 'gym', 'd', 'in', '在運動中心健身', 45]], muse: [[600, 'park', 'l0', 'walk', '在公園散步', 50], [900, 'library', 'd', 'in', '在圖書館看書', 90]], kepu: [[870, 'library', 'd', 'in', '在圖書館找資料', 120]], ghost: [[840, 'temple', 'd', 'st', '在福德宮拜拜', 25], [960, 'food', 'b', 'st', '在美食街吃點心', 30]], review: [[850, 'park', 'l0', 'walk', '在公園散步', 40]], eng: [[600, 'store', 'd', 'in', '在超商買早餐', 12], [960, 'gym', 'd', 'in', '在運動中心健身', 50], [780, 'home', 'y', 'st', '在院子整理木頭', 60]], gemini: [[870, 'park', 'g', 'st', '在公園看風景找靈感', 50]], upload: [[900, 'laundry', 'd', 'in', '在洗衣店洗衣服', 45]], boss: [[600, 'home', 'y', 'st', '在泳池邊曬太陽', 70], [1020, 'park', 'l0', 'walk', '在公園散步', 40]], claude: [[552, 'park', 'l0', 'dog', '帶狗在公園散步', 75], [645, 'park', 'l0', 'run', '在公園慢跑', 30], [1010, 'park', 'l0', 'dog', '帶狗在公園散步', 45]] };
+  // 在家工作的三個人：平日（w）、假日（o）各自出門的時間
+  const OWN = { music: { w: [[1075, 'food', 'c', 'st', '在美食街吃晚餐', 40]], o: [[790, 'park', 'l0', 'walk', '在公園散步找旋律', 40], [1075, 'food', 'c', 'st', '在美食街吃晚餐', 40]] }, novel: { w: [[865, 'store', 'd', 'in', '在超商買咖啡', 14], [955, 'library', 'd', 'in', '在圖書館查資料', 60]], o: [[585, 'park', 'l0', 'walk', '在公園散步想劇情', 45], [955, 'library', 'd', 'in', '在圖書館查資料', 60]] }, sleep: { w: [[560, 'park', 'l0', 'walk', '在公園錄鳥叫聲', 35], [930, 'market', 'd', 'in', '在超市買菜', 30]], o: [[560, 'park', 'l0', 'walk', '在公園錄鳥叫聲', 35], [930, 'market', 'd', 'in', '在超市買菜', 30]] } };
+  const DAYS = {}; function day(k) {
+    const key = k + off; if (DAYS[key]) return DAYS[key]; const L = [[0, k, 'd', 'in', '']]; let t; if (OWN[k]) { for (const e of OWN[k][off ? 'o' : 'w']) L.push([e[0], e[1], e[2], e[3], e[4]], [e[0] + e[5], k, 'd', 'in', '']); return DAYS[key] = L; }
+    if (!off || OF.duty(k, HERE[k] + 1)) { L.push([HERE[k], 'hq', 'd', 'in', '在公司上班', 1]); t = off ? 740 + HERE[k] % 9 : LEFT[k]; L.push([t, k, 'd', 'in', '']); if (!off) for (const e of EVE[k]) { L.pop(); L.push([t, e[0], e[1], e[2], e[3]], [t + e[4] + 22, k, 'd', 'in', '']); } if (!off && k === 'claude') L.push([1206, 'park', 'l0', 'dog', '帶狗在公園散步'], [1242, k, 'd', 'in', '']); if (!off && ['muse', 'comments', 'gemini', 'data'].includes(k)) { const s = 1190 + hs(k, 3) * 60 | 0; L.push([s, k, 'y', 'st', '在院子裡吹風'], [s + 22, k, 'd', 'in', '']); } }
+    if (off) for (const e of HOL[k]) L.push([e[0], e[1] === 'home' ? k : e[1], e[2], e[3], e[4]], [e[0] + e[5], k, 'd', 'in', '']);
+    return DAYS[key] = L.sort((a, b) => a[0] - b[0]);
+  }
+  const PEOPLE = WHO.map(k => ({ k, lot: k, spot: 'd', act: 'in', say: '', p: [0, 0, 0], d: 0, dist: 0, trip: null, al: 0, li: 0, seed: hs(k, 1) }));
+  const tlen = (o, e) => DRIVE[o.k] && (e[1] === 'hq') ? 28 : trip(o.k, 'd', e[1], e[2]).L / 1.25;
+  function now(o, m) { const L = day(o.k); let c = L[0]; for (const e of L) if (m >= (e[5] ? e[0] - (tlen(o, e) * 1.12 + 6) * rate : e[0])) c = e; return c; }
+  const homeP = (l, s) => { const P = Yd.lots[l].p, q = P[s] || P.d; return q[q.length - 1]; };
+  function set(o, e) { o.trip = null; o.car = null; o.e = e; o.lot = e[1]; o.spot = Yd.lots[e[1]].p[e[2]] ? e[2] : 'd'; o.act = e[3]; o.say = e[4]; o.p = homeP(o.lot, o.spot).slice(); o.li = 0; o.al = o.act === 'in' ? 0 : 1; o.seg = null; if (LOOPS.has(o.act)) { const Lp = Yd.lots[o.lot].loop, n = Math.random() * Lp.length | 0; o.li = n; o.p = Lp[n].slice(); } else o.d = 0; }
+  const LOOPS = new Set(['walk', 'run', 'dog']);
+  function begin(o, e) {
+    o.e = e; const a = o.lot, sa = o.spot; if (DRIVE[o.k] && ((a === 'hq' && e[1] === o.k) || (a === o.k && e[1] === 'hq'))) { const home = e[1] === o.k, old = PARKED[o.k]; PARKED[o.k] = 0; const c = mk(DRIVE[o.k], road(o.k, home), { own: o.k, home, done: () => { if (home) PARKED[o.k] = 1; set(o, e); } }); o.car = c; o.act = 'in'; o.al = 0; o.say = home ? '開車回家中' : '開車去上班'; return; }
+    const T = trip(a, sa, e[1], e[2]); o.trip = T.P; o.i = 0; o.p = T.P[0].slice(0, 3); o.dog = e[3] === 'dog' || (o.act === 'dog' && e[1] === o.k); o.say = e[1] === 'hq' ? '走路去上班' : e[1] === o.k ? '走路回家' : '走去' + NAMES[e[1]]; o.nextLot = e[1]; o.nextSpot = Yd.lots[e[1]].p[e[2]] ? e[2] : 'd'; o.act = 'go'; o.wait = 0;
+  }
+  const PARKED = { claude: 1, boss: 1 }, d4 = (x, y) => Math.abs(x) > Math.abs(y) ? (x > 0 ? 2 : 6) : y > 0 ? 4 : 0, d8 = (x, y) => ((Math.round(Math.atan2(x, -y) / (Math.PI / 4)) % 8) + 8) % 8, dd = (o, x, y) => o.k === 'claude' ? d8(x, y) : d4(x, y);
+  function ped(o, dt, m) {
+    if (o.car) return; const e = now(o, m);
+    if (!o.trip && e !== o.e) { if (LOOPS.has(o.act) && o.li !== 0) { } else begin(o, e); }
+    if (o.trip) {
+      o.al = Math.min(1, o.al + dt * 2.5); let s = 1.25 * dt, a = o.trip[o.i], b = o.trip[o.i + 1]; if (!b) { const v = o.e; o.trip = null; o.seg = null; o.lot = o.nextLot; o.spot = o.nextSpot; o.act = v[3]; o.say = v[4]; o.li = 0; return; }
+      const k = a[3]; if (k && o.seg !== k) { let ok; if (k.rail) ok = !near(k.y); else { const [ax, left] = sig(k.i, k.j), len = Math.min(9, Math.hypot(b[0] - a[0], b[1] - a[1])); ok = ax === k.ax && left > len / 1.25 - 1.5; if (ok) { const mx = a[0] + Math.sign(b[0] - a[0]) * Math.min(4, Math.abs(b[0] - a[0]) / 2), my = (a[1] + b[1]) / 2; for (const c of CARS) if (c.p && c.v > .8 && Math.hypot(c.p[0] - mx, c.p[1] - my) < c.h + 5) ok = false; } } if (!ok) { o.stop = true; o.d = dd(o, b[0] - a[0], b[1] - a[1]); return; } o.seg = k; } else if (!k) o.seg = null;
+      o.stop = false; o.dist += s; while (s > 0) { b = o.trip[o.i + 1]; if (!b) break; const x = b[0] - o.p[0], y = b[1] - o.p[1], l = Math.hypot(x, y); if (l > .02) o.d = dd(o, x, y); if (l <= s) { o.p = b.slice(0, 3); o.i++; s -= l; if (o.trip[o.i][3]) { o.seg = null; break; } } else { const t = s / l; o.p = [o.p[0] + x * t, o.p[1] + y * t, mix(o.p[2], b[2], t)]; s = 0; } }
+    } else if (LOOPS.has(o.act)) {
+      o.al = 1; const L = Yd.lots[o.lot].loop; let s = (o.act === 'run' ? 2.6 : 1.15) * dt; o.dist += s; for (let g = 0; g < 6 && s > 0; g++) { const n = (o.li + 1) % L.length, b = L[n], x = b[0] - o.p[0], y = b[1] - o.p[1], l = Math.hypot(x, y); if (l > .02) o.d = dd(o, x, y); if (l <= s) { o.p = b.slice(); o.li = n; s -= l; if (n === 0 && now(o, m) !== o.e) break; } else { const t = s / l; o.p = [o.p[0] + x * t, o.p[1] + y * t, mix(o.p[2], b[2], t)]; s = 0; } }
+    } else if (o.act === 'in') o.al = Math.max(0, o.al - dt * 2.5); else { o.al = Math.min(1, o.al + dt * 2.5); if (o.d !== o.fd) { o.fd = o.d; } }
+  }
+  let lastM = -99;
+  function reset(m) {
+    lastM = m; CARS.length = 0; if (!LANES) lanes(); for (const k in PARKED) PARKED[k] = 1;
+    for (const o of PEOPLE) { const e = now(o, m); set(o, e); if (DRIVE[o.k] && e[1] === 'hq') PARKED[o.k] = 0;       // 剛好在上下班路上的人，放在路的中間
+      const L = day(o.k), i = L.indexOf(e); if (i > 0 && !(DRIVE[o.k] && (e[1] === 'hq' || L[i - 1][1] === 'hq'))) { const T = trip(L[i - 1][1], L[i - 1][2], e[1], e[2]), need = T.L / 1.25 * rate * 1.1, st = e[5] ? e[0] - (tlen(o, e) * 1.12 + 6) * rate : e[0], q = (m - st) / Math.max(need, .01); if (q >= 0 && q < 1) { o.lot = L[i - 1][1]; o.spot = Yd.lots[o.lot].p[L[i - 1][2]] ? L[i - 1][2] : 'd'; o.act = 'in'; begin(o, e); let s = q * T.L; while (s > 0 && o.trip[o.i + 1]) { const b = o.trip[o.i + 1], x = b[0] - o.p[0], y = b[1] - o.p[1], l = Math.hypot(x, y); if (l <= s) { o.p = b.slice(0, 3); o.i++; s -= l; } else { if (o.trip[o.i][3]) { o.p = b.slice(0, 3); o.i++; break; } o.p = [o.p[0] + x * s / l, o.p[1] + y * s / l, b[2]]; s = 0; } } } } }
+    for (let n = 0; n < 90 && CARS.length < many(); n++) randCar(true);
+  }
+  function step(dt, m) { clock += dt; if (Math.abs(m - lastM) > 6 && Math.abs(m - lastM) < 1434) reset(m); lastM = m; for (const o of PEOPLE) ped(o, dt, m); drive(dt); }
+  /* ---- 燈：家裡有人醒著才亮 ---- */
+  const LF = new Float32Array(576); let lfInit = false; const inHome = k => PEOPLE.some(o => o.k === k && o.lot === k && !o.trip && !o.car && o.act === 'in');
+  function lit1(i, j) {
+    const k = AT[[i, j]], h = min / 60, late = h < 5.3; if (!k) { const r = ((i * 73 + j * 151) % 97 + 97) % 97 / 97, z = 21.3 + r * 3; return h < z && !late || (h > 5.6 + r && h < 8) ? 1 : z > 24 && h < z - 24 ? 1 : .03; }
+    if (OF.NAME[k]) return k === 'ghost' ? (inHome(k) && !HM.awake(k, min) ? .2 : .55) : inHome(k) ? (k !== 'claude' && !HM.awake(k, min) || k === 'claude' && (h > 23.1 || h < 6.4) ? .05 : 1) : .06;
+    return { store: 1, police: 1, hq: h > 8 && h < 18.6 ? 1 : .22, mrt: late ? .3 : 1, temple: .9, food: h > 9 && h < 22 ? 1 : .08, market: h > 7 && h < 21.5 ? 1 : .1, library: h > 8.5 && h < 21 ? 1 : .06, gym: h > 6 && h < 22 ? 1 : .06, clinic: h > 8.5 && h < 21 ? 1 : .15, laundry: 1 }[k] ?? .1;
+  }
+  function lights(dt, g, S0) {
+    let ch = false; const w = sm(.2, .7, 1 - S0.day); g('win', [w, w, w]); if (w < .01 && lfInit) return false;
+    for (let i = -11; i < 13; i++) for (let j = -11; j < 13; j++) { const n = (i + 11) * 24 + j + 11, t = lit1(i, j), o = LF[n]; if (Math.abs(t - o) < .01) continue; const v = lfInit ? o + clamp(t - o, -dt * 1.2, dt * 1.2) : t; LF[n] = v; ch = true; } lfInit = true; return ch;
+  }
+  let P5; function winPass(k, K = 'mp') {          // 每塊地乘上自己的亮度
+    if (!P5) P5 = prog('const vec2 Q[4]=vec2[4](vec2(0,0),vec2(1,0),vec2(0,1),vec2(1,1));uniform vec4 r;out vec2 v,s;void main(){v=Q[gl_VertexID];s=mix(r.xy,r.zw,vec2(v.x,1.-v.y));gl_Position=vec4(v*2.-1.,0,1);}', `in vec2 v,s;out vec4 o;uniform sampler2D t,d;uniform vec3 k,RX,U,D;uniform vec2 z;uniform float cd;uniform vec4 f[144];
+      float fl(int i,int j){int n=clamp(i,0,23)*24+clamp(j,0,23);return f[n>>2][n&3];}
+      void main(){vec3 c=texture(t,v).rgb;vec2 e=texture(d,v).rg;float q=cd-(z.x+(floor(e.r*255.+.5)*16.+floor(e.g*15.+.5))/4095.*(z.y-z.x));vec3 p=RX*s.x+U*s.y+D*q;
+      float x=p.x;int i=x<4.?int(floor((x+4.2)/32.4)):x<8.+97.2+7.?int(floor((x-8.+4.2)/32.4)):int(floor((x-22.+4.2)/32.4));int j=int(floor((p.y+4.2)/32.4));o=vec4(c*c*k*fl(i+11,j+11),1);}`);
+    const [lo, hi] = META.depth[K]; gl.useProgram(P5.p); gl.uniform4fv(P5.u.r, rect(K)); gl.uniform3fv(P5.u.k, k); gl.uniform3fv(P5.u.RX, RX); gl.uniform3fv(P5.u.U, U); gl.uniform3fv(P5.u.D, D); gl.uniform2f(P5.u.z, lo, hi); gl.uniform1f(P5.u.cd, 120 + dot(V[K].c, D)); gl.uniform4fv(P5.u.f, LF); gl.uniform1i(P5.u.t, 0); gl.uniform1i(P5.u.d, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex[K + '_depth']); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[K + '_win']); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  /* ---- 畫 ---- */
+  let P6, P7, P8;
+  function progs() {
+    const dq = 'uniform sampler2D d;uniform vec4 br;uniform vec2 z;float dep(vec2 s){vec2 q=(s-br.xy)/(br.zw-br.xy);q.y=1.-q.y;vec2 e=texture(d,q).rg;return z.x+(floor(e.r*255.+.5)*16.+floor(e.g*15.+.5))/4095.*(z.y-z.x);}';
+    P6 = prog('const vec2 Q[4]=vec2[4](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(1,1));uniform vec4 w;uniform vec3 c,a,b,RX,U,D;out vec2 v,s;out float y;void main(){v=Q[gl_VertexID];vec3 p=c+a*v.x+b*v.y;s=vec2(dot(p,RX),dot(p,U));y=120.-dot(p,D);gl_Position=vec4((s-w.xy)/w.zw,0,1);}', 'in vec2 v,s;in float y;out vec4 o;uniform vec4 k;uniform vec2 f;uniform int m;' + dq + 'void main(){float g=dep(s);if(g<y-.35)discard;if(m==0){vec2 e=1.-smoothstep(1.-f,vec2(1.),abs(v));o=vec4(0,0,0,k.a*e.x*e.y);}else{float t=(v.y+1.)*.5,x=abs(v.x)/(.35+.65*t);o=vec4(k.rgb,k.a*exp(-x*x*2.2)*smoothstep(0.,.12,t)*pow(1.-t,1.6));}}');
+    P7 = prog('const vec2 Q[4]=vec2[4](vec2(0,0),vec2(1,0),vec2(0,1),vec2(1,1));uniform vec4 w,br;out vec2 s;void main(){s=mix(br.xy,br.zw,Q[gl_VertexID]);gl_Position=vec4((s-w.xy)/w.zw,0,1);}', 'in vec2 s;out vec4 o;uniform float t,cd;uniform vec3 l,RX,U,D;' + dq.replace('uniform vec4 br;', 'uniform vec4 br;') + 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}void main(){float q=cd-dep(s);vec3 p=RX*s.x+U*s.y+D*q;if(p.x<104.||p.x>118.||p.z>-.55||p.z<-1.05)discard;vec2 a=p.xy;float r=n(vec2(a.x*2.2,a.y*1.1+t*1.1))*n(vec2(a.x*3.1+4.,a.y*1.7+t*1.7));o=vec4(l,smoothstep(.36,.62,r)*.55);}');
+    P8 = prog('uniform vec4 w;uniform vec2 h;uniform float an,z;void main(){int b=gl_VertexID/3,q=gl_VertexID%3;float a=an+float(b)*2.0944;vec2 f=vec2(cos(a),sin(a)),n=vec2(-f.y,f.x);vec2 e=q==0?f*4.9:q==1?f*.5+n*.34:f*.2-n*.14;vec2 p=h+vec2(e.x*.7071,e.y*.788-e.x*.4353);gl_Position=vec4((p-w.xy)/w.zw,0,1);}', 'out vec4 o;uniform vec3 l;void main(){o=vec4(l,1.);}');
+  }
+  let dk = ''; const setD = (P, K = 'mp') => { dk = K; const [lo, hi] = META.depth[K], off = dot(V[K].c, D); gl.uniform4fv(P.u.br, rect(K)); gl.uniform2f(P.u.z, lo - off, hi - off); gl.uniform1i(P.u.d, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex[K + '_depth']); };
+  const dOf = (c, m) => { if (!api.wide) return 'mp'; const s = scr(c), r = rect('mp'); return s[0] - m > r[0] && s[0] + m < r[2] && s[1] - m > r[1] && s[1] + m < r[3] ? 'mp' : api.ring; };
+  function decal(c, a, b, k, f, m) { const u = P6.u, K = dOf(c, Math.max(Math.hypot(...a), Math.hypot(...b))); if (K !== dk) setD(P6, K); gl.uniform3fv(u.c, c); gl.uniform3fv(u.a, a); gl.uniform3fv(u.b, b); gl.uniform4fv(u.k, k); if (u.f) gl.uniform2fv(u.f, f || [.5, .5]); gl.uniform1i(u.m, m || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  function litP(p) { const o = [0, 0, 0], s = W.street[0]; for (let i = 0; i < 3; i++) o[i] = S0.sky[i] * .72 + S0.sun[i] * .8; const fx = p[0] - (p[0] > 110 ? 22 : p[0] > 4 ? 8 : 0), a = ((fx % PT) + PT) % PT, b = ((p[1] % PT) + PT) % PT; let e = 0; for (const [x, y] of [[6, 29.8], [6, -2.6], [26.6, 17], [-5.8, 17]]) e += 4 / ((a - x) ** 2 + (b - y) ** 2 + 16); e = (e + .05) * s; return [o[0] + e, o[1] + e * .74, o[2] + e * .46]; }
+  const CN2 = {}, cnt = n => { if (CN2[n] === undefined) { let i = 0; while (META.spr[`${n}_${String(i).padStart(2, '0')}`]) i++; CN2[n] = i; } return CN2[n]; }, fr = (q, n) => String(Math.floor(((q % 1) + 1) % 1 * n)).padStart(2, '0');
+  const put = (n, q, p, l, al) => { const m = cnt(n); if (m) spr('tcrew', `${n}_${fr(q, m)}`, p, l, .1, al); };
+  function man(o, l) {
+    const mv = (o.trip && !o.stop) || (!o.trip && LOOPS.has(o.act)), run = !o.trip && o.act === 'run', k = o.k, d = o.d, work = o.e && (o.e[1] === 'hq' || (o.lot === 'hq'));
+    if (k === 'claude') { const s = work ? 'suit' : 'walk'; if (run) put('Trun_' + d, o.dist / 2.3, o.p, l, o.al); else if (mv) put(`T${s}_${d}`, o.dist / 1.55, o.p, l, o.al); else { const q = [0, 2, 4, 6].includes(d) ? d : (d + 1) % 8; put(`T${s}st_${q}`, anim / 3, o.p, l, o.al); } }
+    else if (mv) put(`T${k}_walk${d}`, o.dist / (run ? 1.9 : 1.55), o.p, l, o.al); else put(`T${k}_st${d}`, anim / 4 + o.seed, o.p, l, o.al);
+  }
+  function draw(t) {
+    if (!P6) progs(); { const r = rect('mp'), q = wv(); api.wide = ringOn() && (q[0] - q[2] < r[0] || q[0] + q[2] > r[2] || q[1] - q[3] < r[1] || q[1] + q[3] > r[3]); if (api.wide) bg(api.ring, 1, new Float32Array(48), []); } bg('mp', 1, new Float32Array(48), []); const night = 1 - S0.day, dr = [], w = wv(), sun = clamp(S0.sun[0], 0, 1), vis = p => { const s = scr(p); return Math.abs(s[0] - w[0]) < w[2] + 9 && Math.abs(s[1] - w[1]) < w[3] + 9; };
+    gl.useProgram(P7.p); setD(P7, api.wide ? api.ring : 'mp'); gl.uniform4fv(P7.u.w, w); gl.uniform1f(P7.u.t, t); gl.uniform1f(P7.u.cd, 0); { const g = clamp(.25 + S0.day * .75, 0, 1); gl.uniform3f(P7.u.l, .62 * g, .80 * g, .88 * g); } gl.uniform3fv(P7.u.RX, RX); gl.uniform3fv(P7.u.U, U); gl.uniform3fv(P7.u.D, D); gl.uniform1f(P7.u.cd, 120); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const cs = CARS.map(c => ({ p: pos(c, c.s), c, h: c.h, k: c.k, on: 1, al: c.own ? Math.min(1, c.home ? c.s / 2.5 : (c.L - c.s) / 2.5) : 1 })); for (const k in PARKED) if (PARKED[k]) cs.push({ p: [GAR[k][0], GAR[k][1], 0], h: 1.95, k: DRIVE[k], on: 0, al: 1 });
+    const pp = PEOPLE.filter(o => o.al > .02 && !o.car), tr = train();
+    gl.useProgram(P6.p); setD(P6); gl.uniform4fv(P6.u.w, w); gl.uniform3fv(P6.u.RX, RX); gl.uniform3fv(P6.u.U, U); gl.uniform3fv(P6.u.D, D);
+    for (const c of cs) { if (!vis(c.p)) continue; const f = [-Math.sin(c.p[2]), -Math.cos(c.p[2]), 0], n = [-f[1], f[0], 0], z = c.on ? .03 : .15, L1 = c.h + .35, wd = c.h > 4 ? 1.75 : 1.4; decal([c.p[0], c.p[1], z], f.map(q => q * L1), n.map(q => q * wd), [0, 0, 0, .55 * c.al], [.22, .42]); if (sun > .05) { const hh = c.h > 2.4 ? 1.1 : .5; decal([c.p[0] + .4 * hh, c.p[1] + .8 * hh, z], f.map(q => q * (c.h + .1)), n.map(q => q * (c.h > 2.4 ? 1.35 : 1.05)), [0, 0, 0, .42 * sun * c.al], [.1, .2]); } }
+    for (const o of pp) if (vis(o.p)) { const z = o.p[2] + .02; decal([o.p[0], o.p[1], z], [.34, 0, 0], [0, .34, 0], [0, 0, 0, .5 * o.al], [.9, .9]); if (sun > .05) decal([o.p[0] + .33, o.p[1] + .66, z], [.33, .66, 0], [-.17, .085, 0], [0, 0, 0, .42 * sun * o.al], [.3, .7]); }
+    if (tr) decal([TX, tr.y, .32], [0, 13.6, 0], [1.9, 0, 0], [0, 0, 0, .6], [.05, .4]);
+    if (night > .3) { gl.blendFunc(gl.SRC_ALPHA, gl.ONE); for (const c of cs) if (c.on && vis(c.p)) { const f = [-Math.sin(c.p[2]), -Math.cos(c.p[2]), 0], n = [-f[1], f[0], 0], l = 4.2; decal([c.p[0] + f[0] * (c.h + l), c.p[1] + f[1] * (c.h + l), .04], n.map(q => q * 2), f.map(q => q * l), [1, .92, .74, .5 * night * c.al], null, 1); } if (tr) { const s = tr.dir; decal([TX, tr.y + s * 21, .33], [2.4, 0, 0], [0, s * 7.5, 0], [1, .95, .85, .55 * night], null, 1); } gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
+    for (const c of cs) if (vis(c.p)) dr.push([dot([c.p[0], c.p[1], .1], D), () => spr('tcar', `tc_${c.k}_${String(((Math.round(c.p[2] / (Math.PI / 12)) % 24) + 24) % 24).padStart(2, '0')}`, [c.p[0], c.p[1], c.on ? (c.p[0] > -8 && c.p[0] < 1.2 ? .27 : .02) : .14], litP(c.p), .12, c.al)]);
+    for (const o of pp) if (vis(o.p)) { const l = litP(o.p); dr.push([dot(o.p, D), () => man(o, l)]); const dogOn = o.k === 'claude' && ((o.trip && o.dog) || (!o.trip && o.act === 'dog')); if (dogOn) { const v = DV[o.d], q = [o.p[0] + v[0] * 1.1 - v[1] * .35, o.p[1] + v[1] * 1.1 + v[0] * .35, o.p[2]]; dr.push([dot(q, D), () => put('Tdwalk_' + o.d, o.stop ? 0 : o.dist / .52, q, l, o.al)]); } }
+    if (tr) dr.push([dot([TX, tr.y, 1], D), () => { const l = litP([TX, tr.y]), g = night * .12; spr('ttrain', 'train_' + (tr.dir > 0 ? 'N' : 'S'), [TX, tr.y, .28], l.map(q => q + g), .15); }]);
+    dr.sort((a, b) => a[0] - b[0]).forEach(d => d[1]()); 
+    { const s = scr([X(POS.eng[0]) + 3, Y(POS.eng[1]) + 4.05, 13.35]); gl.useProgram(P8.p); gl.uniform4fv(P8.u.w, w); gl.uniform2f(P8.u.h, s[0], s[1]); gl.uniform1f(P8.u.an, -t * .9); const l = Math.min(.95, .10 + S0.day * .78); gl.uniform3f(P8.u.l, l, l, l * 1.01); gl.drawArrays(gl.TRIANGLES, 0, 9); }
+  }
+  /* ---- 點選 ---- */
+  function pick(q) {
+    let b = null, bd = 2.2; for (const o of PEOPLE) if (o.al > .5 && !o.car) { const s = scr([o.p[0], o.p[1], o.p[2] + .9]), d = Math.hypot(q[0] - s[0], q[1] - s[1]); if (d < Math.min(bd, view.w / 30)) { bd = d; b = o; } } if (b) return { who: b };
+    let hit = null; for (let z = 0; z <= 20; z += .5) { const a = q[0] / R2, c = (q[1] - z * CE) / (SE * R2), x = (a - c) / 2, y = (a + c) / 2; for (const k in POS) { const [i, j] = POS[k], u = x - X(i), v = y - Y(j); if (z <= (TALL[k] ?? 8) && (z < .6 ? u > 0 && v > 0 && u < 24 && v < 24 : u > 2.5 && v > 6.5 && u < 21.5 && v < 22.6)) hit = k; } } return hit && { lot: hit };
+  }
+  const about = k => { const n = NAMES[k]; if (OF.NAME[k]) { const o = PEOPLE.find(p => p.k === k), s = o.car || o.trip || o.lot !== k ? o.say : o.act === 'in' ? HM.say(k, min) : o.say; return `${n}：${OF.NAME[k]}${s || HM.say(k, min)}`; } const v = PEOPLE.filter(o => o.lot === k && !o.trip && !o.car).map(o => OF.NAME[o.k]); return k === 'hq' ? n : v.length ? `${n}：${v.join('、')}在這裡` : n; };
+  const status = () => { const n = PEOPLE.filter(o => o.trip || o.car || (o.act !== 'in')).length, h = PEOPLE.filter(o => o.lot === 'hq' && !o.trip && !o.car).length; return (h ? `公司有 ${h} 個人` : '大家都不在公司') + (n ? `，外面有 ${n} 個人` : ''); };
+  async function load() { if (Yd) return; Yd = await (await fetch('yard.json')).json(); for (const k in Yd.lots) { const p = Yd.lots[k].p; if (!p.d) p.d = p[Object.keys(p)[0]]; for (const s of ['a', 'b', 'c', 'g', 'y', 'l0', 't0', 's']) if (!p[s]) p[s] = p.d; } V.mp = { c: Yd.view.slice(0, 3), w: Yd.view[3] }; V.mpw = { c: V.mp.c, w: +(Yd.view[4] * 2.5).toFixed(3) }; V.mpt = { c: V.mp.c, w: V.mp.w }; graph(); }
+  const api = { wide: false, ring: 'mpw', load, step, reset, lights, winPass, draw, pick, about, status, PEOPLE, CARS, POS, X, Y, XC, YC, train, near, sig, NAMES, N, trip, day, get chim() { return Yd.chim; }, get Yd() { return Yd; }, get clock() { return clock; }, set clock(v) { clock = v; }, first: k => HERE[k] + 1 }; return api;
+})();
