@@ -1,0 +1,33 @@
+'use strict';
+/* 會動的小東西：噴水池、飄過的雲、一群鴿子。全部用算式畫，不用另外的圖 */
+const FX = (() => {
+  let A, B, C;
+  function init() {
+    A = prog(`uniform vec4 w;uniform vec3 RX,U,c;uniform float t,s;out float a;float h(float n){return fract(sin(n*91.7+3.1)*4375.5);}
+      void main(){float i=float(gl_VertexID),r=h(i),q=fract(t*.55+h(i+.5)),T=q*1.15,an=h(i+.2)*6.2832;bool top=r<.62;vec3 p;float sp;
+      if(top){sp=.25+h(i+.7)*.55;p=c+vec3(cos(an)*sp*T,sin(an)*sp*T,1.6+(3.9+h(i+.9)*.9)*T-4.9*T*T);}else{q=fract(t*1.3+h(i+.5));p=c+vec3(cos(an)*(.92+q*.22),sin(an)*(.92+q*.22),1.16-.72*q*q);}
+      vec2 e=vec2(dot(p,RX),dot(p,U));a=p.z<.42?0.:top?.75*(1.-q*.5):.5;gl_Position=vec4((e-w.xy)/w.zw,0,1);gl_PointSize=max(1.6,s*(top?.055:.04));}`,
+      'in float a;out vec4 o;uniform vec3 l;void main(){float d=length(gl_PointCoord-.5);o=vec4(l,a*smoothstep(.5,.15,d));}');
+    B = prog(`const vec2 Q[4]=vec2[4](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(1,1));uniform vec4 w,r;out vec2 v;void main(){v=Q[gl_VertexID];gl_Position=vec4((r.xy+v*r.zw-w.xy)/w.zw,0,1);}`,
+      `in vec2 v;out vec4 o;uniform vec3 l;uniform float k,t,a;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+      float f(vec2 p){float s=0.,m=.5;for(int i=0;i<5;i++){s+=m*n(p);p=p*2.03+7.;m*=.5;}return s;}
+      void main(){vec2 p=v*vec2(2.2,1.3)+k*9.;float q=f(p+f(p+t*.03)*.8),e=1.-dot(v*vec2(1,1.15),v*vec2(1,1.15));float d=smoothstep(.25,.75,q*.9+e*.55-.18)*smoothstep(0.,.35,e);float sh=f(p+vec2(.0,.35));o=vec4(l*mix(.72,1.05,smoothstep(.3,.7,sh+v.y*.25)),d*a);}`);
+    C = prog(`uniform vec4 w;uniform vec2 c;uniform float t,z;void main(){int b=gl_VertexID/6,j=gl_VertexID%6;float i=float(b),ph=t*.35+i*.21,R=1.+.12*sin(i*2.3);vec2 p=c+vec2(cos(ph)*9.*R+sin(i*5.)*1.3,sin(ph)*4.2*R+cos(i*3.)*.9);vec2 f=normalize(vec2(-sin(ph)*9.,cos(ph)*4.2)),n=vec2(-f.y,f.x);float fl=sin(t*9.+i*1.7),s=j<3?1.:-1.;int q=j%3;
+      vec2 e=q==0?f*.17-n*s*.02:q==1?-f*.12-n*s*.02:n*s*(.20+.16*abs(fl))-f*.10+vec2(0,fl*.15);gl_Position=vec4((p+e*z-w.xy)/w.zw,0,1);}`, 'out vec4 o;uniform vec4 l;void main(){o=l;}');
+  }
+  const sky = () => { const o = []; for (let i = 0; i < 3; i++) o.push(S0.sky[i] * .55 + S0.sun[i] * .55); const g = Math.pow(2, S0.ev * .6); return o.map(v => clamp(v * g * .93, .03, 1)); };
+  let S;                                // 煙囪的煙：早晚煮飯時間才有
+  function smoke(t, w, l) {
+    if (!S) S = prog(`uniform vec4 w;uniform vec2 c;uniform float t,s,q;out float a;out float g;float h(float n){return fract(sin(n*91.7+3.1)*4375.5);}void main(){float i=float(gl_VertexID),k=fract(t*.07+i/26.),r=h(i);vec2 p=c+vec2(k*2.6+sin(k*7.+r*6.+t*.3)*.35*k,k*4.6)+vec2(h(i+.3)-.5,h(i+.6)-.5)*(.2+k*.9);a=q*smoothstep(0.,.08,k)*(1.-k)*.34;g=.8+.2*r;gl_Position=vec4((p-w.xy)/w.zw,0,1);gl_PointSize=s*(.45+k*1.9);}`, 'in float a,g;out vec4 o;uniform vec3 l;void main(){float d=length(gl_PointCoord-.5);o=vec4(l*g,a*smoothstep(.5,.0,d));}');
+    const m = min, q = Math.max(sm(385, 410, m) * (1 - sm(480, 520, m)), sm(1000, 1040, m) * (1 - sm(1290, 1340, m))); if (q < .02) return; gl.useProgram(S.p); gl.uniform4fv(S.u.w, w); gl.uniform1f(S.u.t, t); gl.uniform1f(S.u.s, CW / view.w); gl.uniform1f(S.u.q, q); gl.uniform3f(S.u.l, ...l.map(v => Math.max(.16, v * .92))); const C2 = MP.chim; for (const k in C2) { gl.uniform2fv(S.u.c, scr(C2[k])); gl.drawArrays(gl.POINTS, 0, 26); }
+  }
+  // sc＝場景；雲只在白天、拉遠看時出現，不擋住你要看的東西
+  function draw(sc, t) {
+    if (!A) init(); const w = wv(), l = sky();
+    if (sc !== 'out') { const f0 = sc === 'mp' ? [MP.X(1) + 5.2, MP.Y(2) + 3.6, .05] : [5.2, sc === 'of' ? -5.6 : .4, 0]; gl.useProgram(A.p); gl.uniform4fv(A.u.w, w); gl.uniform3fv(A.u.RX, RX); gl.uniform3fv(A.u.U, U); gl.uniform3f(A.u.c, ...f0); if (A.u.g) gl.uniform1f(A.u.g, f0[2]); gl.uniform1f(A.u.t, t); gl.uniform1f(A.u.s, CW / view.w); const n = (sc === 'of' ? OF.LV.work * (1 - S0.day) : W.win[0]) * .5; gl.uniform3f(A.u.l, Math.min(1, l[0] + n * .75), Math.min(1, l[1] + n * .95), Math.min(1, l[2] + n)); gl.drawArrays(gl.POINTS, 0, 460); }
+    const r = rect(sc === 'of' ? 'ofo' : sc === 'mp' && MP.wide ? MP.ring : sc), Wd = r[2] - r[0];
+    if (S0.day > .5) { const c = [r[0] + Wd * .45, r[1] + (r[3] - r[1]) * (sc === 'tw' ? .36 : sc === 'of' ? .24 : .5)]; if (Math.sin(t * .021) > -.2) { gl.useProgram(C.p); gl.uniform4fv(C.u.w, w); gl.uniform2fv(C.u.c, c); gl.uniform1f(C.u.t, t); gl.uniform1f(C.u.z, 1.0); gl.uniform4f(C.u.l, l[0], l[1], l[2], .95); gl.drawArrays(gl.TRIANGLES, 0, 42); } }
+    if (sc === 'mp') { smoke(t, w, l); } const a = (sc === 'mp' ? sm(62, 120, view.w) : sm(28, 46, view.w)) * S0.day * (sc === 'of' ? 0 : .7); if (a > .01) { gl.useProgram(B.p); gl.uniform4fv(B.u.w, w); gl.uniform3fv(B.u.l, l); gl.uniform1f(B.u.t, t); for (let i = 0; i < 3; i++) { const x = ((t * .32 + i * 31 + 9) % (Wd + 34)) - 17; gl.uniform4f(B.u.r, r[0] + x, r[1] + (r[3] - r[1]) * [.82, .66, .95][i], [7, 5, 8][i], [2.7, 2, 3][i]); gl.uniform1f(B.u.k, i + 1); gl.uniform1f(B.u.a, a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
+  }
+  return { draw };
+})();
