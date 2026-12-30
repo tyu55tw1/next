@@ -16,6 +16,7 @@ APPS = {  # 代號: (專案資料夾, 預設 minShell＝目前畫面需要的最
     "notes": ("ReadingNotes", 1),  # 12/21 讀書筆記 1.0（Duet 交件；iPhone 從這裡加主畫面）
     "trans": ("Translate", 1),  # 12/24 翻譯學習 1.0（工廠自己做；iPhone 從這裡加主畫面）
     "days": ("XiaoRiZi", 1),  # 12/25 小日子 1.0.1（Duet 交件、工廠修過；純 iPhone 網頁，沒有安卓外殼）
+    "yearbook": ("YearAlbum", 1),  # 12/31 年年相簿 1.0（Duet 交件、工廠修過）
 }
 
 args = [a for a in sys.argv[1:]]

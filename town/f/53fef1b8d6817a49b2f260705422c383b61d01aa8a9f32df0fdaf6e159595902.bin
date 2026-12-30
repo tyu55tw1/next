@@ -1,7 +1,7 @@
 'use strict';
 // 兩側按鈕：大家現在在做什麼；按誰就到他在的地方並跟著他；返回箭頭回到全景社區
 const PP = (() => {
-  const ORD = ['boss', 'claude', 'gemini', 'muse', 'review', 'data', 'kepu', 'ghost', 'eng', 'upload', 'comments'], rows = {}; let ate = false, box, mark, btn = [], arr = [], side = '', fol = null, mt = 0, lt = 0, last = 0;
+  const ORD = ['boss', 'claude', 'gemini', 'muse', 'review', 'data', 'kepu', 'ghost', 'eng', 'upload', 'comments', 'music', 'novel', 'sleep'], rows = {}; let ate = false, box, mark, btn = [], arr = [], side = '', fol = null, mt = 0, lt = 0, last = 0;
   const P = k => MP.PEOPLE.find(o => o.k === k), C = k => OF.CREW.find(c => c.k === k), ofc = () => scene === 'of' || scene === 'tw';
   // Claude 的家和後面的公園是細的那張地圖，照那邊的作息
   const parkSpot = () => { const e = cur(min), s = SPOT[e[1]]; return !!s && e[1] !== 'car' && s.p[1] < -1; };
@@ -10,7 +10,7 @@ const PP = (() => {
     const o = P(k); if (o.car) return { at: '路上', t: o.say, go: 'map' }; if (o.trip) return { at: '路上', t: o.say, go: 'map' };
     if (o.lot === 'hq') { const c = C(k); return { at: '公司', t: (c.at !== null || c.path) && c.txt ? c.txt : o.say, go: 'of' }; }
     if (o.lot === k) { if (k === 'claude') return parkSpot() ? { at: '公園', t: claude(), go: 'park' } : { at: '家裡', t: claude(), go: 'home' }; return o.act === 'in' ? { at: '家裡', t: HM.is(scene) && HM.k === k ? HM.status().replace(OF.NAME[k], '') : HM.say(k, min), go: 'home' } : { at: '院子', t: o.say, go: 'home' }; }
-    if (SH.has(o.lot) && o.act === 'in') { const a = SH.on() && SH.find(k); return { at: '外面', t: a && a.say ? SH.tell(a).slice(OF.NAME[k].length) : o.say, go: 'shop', lot: o.lot }; } return { at: '外面', t: o.say, go: 'map' };
+    if (SH.has(o.lot) && (o.act === 'in' || SH.INFO[o.lot].act && !o.trip && !o.car && !o.path)) { const a = SH.on() && SH.find(k); return { at: '外面', t: a && a.say ? SH.tell(a).slice(OF.NAME[k].length) : o.say, go: 'shop', lot: o.lot }; } return { at: '外面', t: o.say, go: 'map' };
   }
   // 社區、辦公室不在畫面上時沒有在動，要看名單前先對到現在的時間
   function sync() { if (scene !== 'mp' && !HM.is(scene)) MP.reset(min); if (!OF.live) OF.reset(min); }

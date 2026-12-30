@@ -1,0 +1,66 @@
+'use strict';
+// 其他十個人的家：一次只載入一間；人照作息在家裡走動，出門、回家和社區同步
+const HM = (() => {
+  const Z = .15, ON = { bed: 'bed', wake: 'bed', robe: 'bed', brush: 'bath', wash: 'bath', laun: 'bath', cook: 'kit', eat: 'kit', drink: 'kit', sofa: 'living', tv: 'living', sweep: 'living', hob: 'hob', door: 'living', out: '' };
+  const ACT = { bed: 'sleep', wake: 'stretch', robe: 'dress', laun: 'laundry' }, NODE = { brush: 'wash' }, SITS = new Set(['sofa', 'tv', 'eat']), SITH = new Set(['boss', 'ghost', 'review', 'upload', 'music', 'novel', 'sleep']), SELF = new Set(['music', 'novel', 'sleep']), BARE = new Set(['kepu', 'eng', ...SELF]);
+  const HOB = { boss: '在泡茶', gemini: '在畫畫', muse: '在放音樂', review: '在幫稿子挑錯字', data: '在跑步機上跑步', kepu: '在用望遠鏡看星星', ghost: '在燭光下看怪談', eng: '在做木工', upload: '在畫火箭的設計圖', comments: '在幫植物澆水', music: '在彈鋼琴寫歌', novel: '在用打字機寫小說', sleep: '在彈木吉他錄助眠音樂' };
+  const TM = { sofa: 3.4, tv: 3.4, eat: 2.6, cook: 1.3, brush: 2, wash: 1.4, stretch: 4, dress: 2, laundry: 2.2, sweep: 1.9, drink: 4 }, TH = { boss: 4.2, gemini: 3.6, muse: 2, review: 3, data: .74, kepu: 5, ghost: 3.6, eng: 1.15, upload: 3, comments: 2.6, music: 3.4, novel: 3.2, sleep: 3.6 };
+  const LAYS = ['sky', 'sun', 'living', 'bed', 'kit', 'bath', 'hob', 'tv', 'street'], RM = ['living', 'bed', 'kit', 'bath', 'hob'], LC = { living: [1, .76, .5, .62], kit: [1, .8, .58, .72], bed: [1, .74, .48, .72], bath: [1, .9, .78, 1], hob: [1, .8, .58, .78], tv: [.55, .72, 1, .1] };
+  const GO = { bed: '走去睡覺', wake: '起床中', robe: '走去臥室', brush: '走去浴室', wash: '走去浴室', laun: '去洗衣服', cook: '走去廚房', eat: '走去餐桌', drink: '去倒水', sofa: '走去客廳', tv: '走去看電視', sweep: '去拿掃把', hob: '走過去', door: '走到門口', out: '準備出門' };
+  const ACTS = [['wake', '伸懶腰'], ['brush', '刷牙'], ['wash', '洗臉'], ['robe', '換衣服'], ['cook', '煮飯'], ['eat', '吃飯'], ['drink', '喝水'], ['laun', '洗衣服'], ['sweep', '掃地'], ['tv', '看電視'], ['sofa', '滑手機'], ['hob', '嗜好'], ['bed', '睡覺']];
+  let J = null, k = null, H = null, me = null, L = {}, user = {}, demo = null;
+  const hs = (s, n) => { let h = n * 131 + 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973; return h / 9973; };
+  const PL = {};
+  // 在家工作的三個人：作曲的夜貓子、寫小說的早起、助眠的最早睡
+  const OWN = {
+    music: [[0, 'hob', '趁半夜安靜在寫歌'], [48, 'drink', '在喝水'], [56, 'brush', '在刷牙'], [64, 'wash', '在洗臉'], [70, 'bed', '在睡覺'], [546, 'wake', '剛起床，伸個懶腰'], [553, 'brush', '在刷牙'], [560, 'wash', '在洗臉'], [566, 'robe', '在換衣服'], [574, 'cook', '在做早餐'], [594, 'eat', '在吃早餐'], [616, 'sofa', '在滑手機'], [636, 'hob', '在彈鋼琴找旋律'], [735, 'drink', '在喝水'], [743, 'hob', HOB.music], [840, 'cook', '在煮午餐'], [866, 'eat', '在吃午餐'], [890, 'sweep', '在掃地'], [908, 'laun', '在洗衣服'], [922, 'hob', '在改副歌，彈了又彈'], [1030, 'sofa', '在聽剛寫好的歌'], [1160, 'tv', '在看電視'], [1230, 'hob', HOB.music], [1380, 'drink', '在喝水'], [1390, 'hob', '趁半夜安靜在寫歌']],
+    novel: [[0, 'bed', '在睡覺'], [330, 'wake', '剛起床，伸個懶腰'], [337, 'brush', '在刷牙'], [344, 'wash', '在洗臉'], [350, 'robe', '在換衣服'], [358, 'drink', '在喝早上的第一杯茶'], [368, 'hob', '趁清晨安靜在寫小說'], [450, 'cook', '在做早餐'], [470, 'eat', '在吃早餐'], [492, 'sofa', '在看新聞找靈感'], [515, 'hob', HOB.novel], [640, 'sweep', '在掃地'], [660, 'hob', '在改昨天寫的稿子'], [715, 'cook', '在煮午餐'], [745, 'eat', '在吃午餐'], [770, 'laun', '在洗衣服'], [784, 'sofa', '在滑手機'], [810, 'hob', HOB.novel], [1040, 'hob', '在寫下一章的劇情'], [1090, 'cook', '在煮晚餐'], [1118, 'eat', '在吃晚餐'], [1145, 'tv', '在看電視'], [1205, 'hob', '在趕今天最後一段稿子'], [1290, 'drink', '在喝水'], [1297, 'brush', '在刷牙'], [1304, 'wash', '在洗臉'], [1311, 'robe', '在換睡衣'], [1318, 'bed', '在睡覺']],
+    sleep: [[0, 'bed', '在睡覺'], [390, 'wake', '剛起床，伸個懶腰'], [397, 'brush', '在刷牙'], [404, 'wash', '在洗臉'], [410, 'robe', '在換衣服'], [418, 'cook', '在做早餐'], [437, 'eat', '在吃早餐'], [460, 'drink', '在喝花草茶'], [468, 'laun', '在洗衣服'], [484, 'hob', '在幫吉他調音'], [620, 'hob', HOB.sleep], [700, 'cook', '在煮午餐'], [730, 'eat', '在吃午餐'], [756, 'sweep', '在掃地'], [775, 'sofa', '在滑手機'], [800, 'hob', '坐在壁爐旁邊錄吉他'], [1000, 'hob', HOB.sleep], [1075, 'cook', '在煮晚餐'], [1103, 'eat', '在吃晚餐'], [1130, 'tv', '在看電視'], [1175, 'hob', '在彈搖籃曲'], [1240, 'drink', '在喝熱牛奶'], [1250, 'brush', '在刷牙'], [1257, 'wash', '在洗臉'], [1264, 'robe', '在換睡衣'], [1270, 'bed', '在睡覺']] };
+  function plan(w) {                     // 一天在家做的事（人不在家時就看不到）
+    if (OWN[w]) return OWN[w];
+    const early = !off || OF.duty(w, MP.first(w)), key = w + off + early; if (PL[key]) return PL[key];
+    const j = Math.round(hs(w, 5) * 14), a = off && !early ? 478 + j * 2 : 402 + j, n = (w === 'ghost' ? 1378 : 1352) + j;
+    const P = [[0, 'bed', '在睡覺'], [a, 'wake', '剛起床，伸個懶腰'], [a + 7, 'brush', '在刷牙'], [a + 14, 'wash', '在洗臉'], [a + 20, 'robe', '在換衣服'], [a + 27, 'cook', '在做早餐'], [a + 46, 'eat', '在吃早餐'], [a + 66, 'sofa', '在滑手機'],
+      [560 + j, 'sweep', '在掃地'], [582 + j, 'laun', '在洗衣服'], [597 + j, 'hob', HOB[w]], [680 + j, 'cook', '在煮午餐'], [712 + j, 'eat', '在吃午餐'], [740 + j, 'tv', '在看電視'], [800 + j, 'hob', HOB[w]], [872 + j, 'drink', '在喝水'], [880 + j, 'sofa', '在滑手機'], [930 + j, 'hob', HOB[w]], [1005 + j, 'sofa', '在休息滑手機'],
+      [1118 + j, 'cook', '在煮晚餐'], [1148 + j, 'eat', '在吃晚餐'], [1176 + j, 'laun', '在洗衣服'], [1189 + j, 'tv', '在看電視'], [1245 + j, 'hob', HOB[w]], [n - 34, 'drink', '在喝水'], [n - 27, 'brush', '在刷牙'], [n - 19, 'wash', '在洗臉'], [n - 11, 'robe', '在換睡衣'], [n, 'bed', '在睡覺']];
+    return PL[key] = P;
+  }
+  const curH = (w, m) => { const P = plan(w); let e = P[0]; for (const q of P) if (m >= q[0]) e = q; return e; };
+  const say = (w, m) => curH(w, m)[2], awake = (w, m) => curH(w, m)[1] !== 'bed';
+  const who = () => MP.PEOPLE.find(o => o.k === k), is = s => s && s.startsWith('h_');
+  // 現在應該在哪：家裡的位置、院子（out）、或不在家（null）
+  function goal(m) { if (demo) return demo; const o = who(); if (o.trip || o.car || o.lot !== k) return null; return o.act === 'in' ? curH(k, m)[1] : 'out'; }
+  const nd = s => NODE[s] || s, sp = s => H.spot[nd(s)];
+  function path(a, b) { a = nd(a); b = nd(b); if (a === b) return null; const P = H.path[a + '-' + b]; return P ? P.map(q => q.slice()) : H.path[b + '-' + a].map(q => q.slice()).reverse(); }
+  function place(m) { const g = goal(m); me = { at: g, to: null, path: null, i: 0, d: 0, dist: 0, al: g ? 1 : 0, p: g ? sp(g).slice(0, 2) : [0, 0] }; }
+  function step(dt, m) {
+    const g = goal(m), o = me; if (o.path) {
+      o.al = Math.min(1, o.al + dt * 2); let s = 1.2 * dt; o.dist += s; while (s > 0) { const b = o.path[o.i + 1]; if (!b) { o.at = o.to; o.path = null; if (o.at === 'out' && g === null) o.at = null; break; } const x = b[0] - o.p[0], y = b[1] - o.p[1], l = Math.hypot(x, y); if (l > .02) o.d = Math.abs(x) > Math.abs(y) ? (x > 0 ? 2 : 6) : y > 0 ? 4 : 0; if (l <= s) { o.p = b.slice(); o.i++; s -= l; } else { o.p[0] += x / l * s; o.p[1] += y / l * s; s = 0; } }
+      return;
+    }
+    if (o.at === null) { o.al = Math.max(0, o.al - dt * 2); if (g === null) return; if (o.al > 0) return; o.at = 'out'; o.p = sp('out').slice(0, 2); if (g === 'out') { o.al = 0; return; } }
+    if (o.at !== g) { const t = g === null ? 'out' : g; if (o.at === t) { o.at = g; return; } const q = path(o.at, t); if (!q) { o.at = t; return; } o.path = q; o.i = 0; o.to = t; o.p = q[0].slice(); } else o.al = Math.min(1, o.al + dt * 2);
+  }
+  const roomOf = p => { for (const r in H.room) { const a = H.room[r]; if (p[0] >= a[0] && p[1] >= a[1] && p[0] < a[2] && p[1] < a[3]) return r; } return p[0] > 0 && p[1] > 0 && p[0] < H.W && p[1] < H.D ? 'living' : ''; };
+  function want(r, S0) { if (r in user) return user[r]; if (S0.day > .55) return 0; const g = me.at, t = me.path ? me.to : g; if (g === null && !me.path) return 0; if (t === 'bed' && !me.path) return 0; if (r === 'tv') return g === 'tv' && !me.path ? 1 : 0; if (r === 'living') return 1; return ON[t] === r || (me.path && ON[g] === r) ? 1 : 0; }
+  function lights(dt, now, g, S0) {
+    for (const r of [...RM, 'tv']) { const w = want(r, S0); L[r] = L[r] === undefined ? w : L[r] + (w - L[r]) * Math.min(1, dt * 6); if (Math.abs(w - L[r]) < .004) L[r] = w; }
+    const f = L.tv * (.75 + .25 * Math.sin(now * .9) * Math.sin(now * 2.3 + 1)), st = sm(.25, .75, 1 - S0.day); g('sky', S0.sky); g('sun', S0.sun); for (const r of RM) g(r, [L[r], L[r], L[r]]); g('tv', [f * .9, f, f * 1.1]); g('street', [st, st, st]);
+  }
+  function lit(p, S0) { const o = [0, 0, 0], r = roomOf(p); for (let i = 0; i < 3; i++) o[i] = S0.sky[i] * .72 + S0.sun[i] * .8; if (r) for (const q in LC) { const w = L[q] * LC[q][3] * (q === r || (q === 'tv' && r === 'living') ? 1 : .12); for (let i = 0; i < 3; i++) o[i] += LC[q][i] * w; } else { const e = W.street[0] * .3 + L.living * .12; o[0] += e; o[1] += e * .74; o[2] += e * .46; } return o; }
+  const CN = {}, cnt = n => { if (CN[n] === undefined) { let i = 0; while (META.spr[`${n}_${String(i).padStart(2, '0')}`]) i++; CN[n] = i; } return CN[n]; }, fr = (q, n) => String(Math.floor(((q % 1) + 1) % 1 * n)).padStart(2, '0');
+  function draw() {
+    const caps = new Float32Array(48), mv = !!me.path, a = me.at, vis = me.al > .02 && (mv || a !== null), act = mv ? 'walk' : ACT[a] || a, s = !mv && a ? sp(a) : null, x = mv ? me.p : s || me.p, z = x[1] < 0 ? .05 : Z, p = [x[0], x[1], z + (k === 'data' && act === 'hob' ? .15 : 0)], sit = SITS.has(act) || (act === 'hob' && SITH.has(k));
+    if (vis && act !== 'sleep') caps.set([p[0], p[1], z, (sit ? 1.3 : 1.72) * (me.al > .5 ? 1 : 0)]); bg(scene, 1, caps, []); if (!vis) return; const l = lit(p, S0), T = BARE.has(k) ? 'H' + k : k, A = T[0] === 'H' ? 'hcrew' : 'crew';
+    if (act === 'walk') { const n = `${T}_walk${me.d}`; spr(A, `${n}_${fr(me.dist / 1.5, cnt(n))}`, p, l, .02, me.al); } else if (act === 'out' || act === 'door') { const n = `${T}_st0`; spr(A, `${n}_${fr(anim / 4, cnt(n))}`, p, l, .02, me.al); }
+    else if (act === 'sleep') spr('hcrew', `H${k}_sleep_00`, [H.spot.bed[0] - 2.35, H.D0 - 9, 0], l, .10, me.al); else { const n = `H${k}_${act}`; spr('hcrew', `${n}_${fr(anim / (act === 'hob' ? TH[k] : TM[act] || 3), cnt(n))}`, p, l, sit ? .05 : .03, me.al); }
+  }
+  async function load() { await MP.load(); if (J) return; J = await (await fetch('homes.json')).json(); for (const w in J) { V['h_' + w] = { c: J[w].c, w: J[w].vw }; J[w].D0 = J[w].spot.bed[1] + 1.3; } }
+  function open(w, m) { k = w; H = J[w]; L = {}; user = {}; demo = null; place(m); }
+  function status() { const o = who(), n = OF.NAME[k]; if (demo) return n + '在家：' + (ACTS.find(a => a[0] === demo) || [0, ''])[1].replace('嗜好', HOB[k].slice(1)); if (me.path) return n + (me.to === 'out' ? '準備出門' : me.to === 'hob' ? HOB[k].replace('在', '去') : GO[me.to]); if (me.at === null) return n + '不在家' + (o.say ? '，' + o.say : ''); if (me.at === 'out') return n + (o.say || '在門口'); return n + say(k, min); }
+  const home = m => { const c = scr([H.W / 2, H.D / 2, .8]); return { x: c[0], y: c[1] - (asp > 1 ? 0 : .5), w: asp > 1 ? 15 : Math.min(18.6, 13.6 / asp) }; };
+  async function go(w) { await load(); return enter('h_' + w, null, () => { open(w, min); return home(); }); }
+  function pick(q) { const g = z => { const a = q[0] / R2, b = (q[1] - z * CE) / (SE * R2); return [(a - b) / 2, (a + b) / 2]; }; if (me.al > .5) { const p = me.path ? me.p : me.at ? sp(me.at) : null; if (p) { const s = scr([p[0], p[1], Z + .9]); if (Math.hypot(q[0] - s[0], q[1] - s[1]) < .9) return { who: 1 }; } } const h = g(.6), r = roomOf(h); return r ? { room: r } : h[0] < -1.5 || h[1] < -1.5 || h[0] > H.W + 1.5 || h[1] > H.D + 1.5 ? { out: 1 } : null; }
+  const reg = (G, Y) => { for (const w in HOB) { G['h_' + w] = ['h_' + w]; Y['h_' + w] = LAYS; } };
+  return { SELF, reg, load, go, open, place, step, lights, draw, status, pick, say, awake, plan, is, ACTS, HOB, toggle: r => { user[r] = L[r] > .5 ? 0 : 1; }, demo: a => { demo = a; user = {}; place(min); }, get demoOn() { return demo; }, get k() { return k; }, get me() { return me; }, get H() { return H; }, get J() { return J; }, get L() { return L; }, home, sp, path, goal };
+})();
