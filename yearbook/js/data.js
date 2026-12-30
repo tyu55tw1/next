@@ -17,7 +17,7 @@
   };
 
   function build(rows) {
-    const items = rows.map(a => ({ k: a[0], t: a[1], s: a[2], w: a[3], h: a[4], d: a[5], f: a[6], v: a[0][0] === 'v' }));
+    const items = rows.map(a => ({ k: a[0], t: a[1], s: a[2], w: a[3], h: a[4], d: a[5], f: a[6], kind: a[7] || 0, v: a[0][0] === 'v' }));
     items.sort((a, b) => b.t - a.t);
     const byKey = new Map(), byDay = new Map(), byMonth = new Map(), yearInfo = new Map();
     for (const it of items) {
@@ -44,7 +44,7 @@
   /** 刪掉之後從清單拿掉（不用整個重讀）。 */
   DB.remove = function (keys) {
     const set = new Set(keys);
-    const rows = DB.items.filter(it => !set.has(it.k)).map(it => [it.k, it.t, it.s, it.w, it.h, it.d, it.f]);
+    const rows = DB.items.filter(it => !set.has(it.k)).map(it => [it.k, it.t, it.s, it.w, it.h, it.d, it.f, it.kind]);
     build(rows);
   };
 
@@ -85,6 +85,30 @@
   DB.markDone = (ym, info) => { const d = DB.done(); d[ym] = Object.assign({ at: Date.now() }, info); store.set('done', d); };
 
   DB.monthBytes = ym => (DB.byMonth.get(ym) || []).reduce((s, x) => s + x.s, 0);
+
+  /** 標籤：截圖、螢幕錄影、長影片（1 分鐘以上） */
+  DB.tag = it => it.kind === 1 ? '截圖' : it.kind === 2 ? '螢幕錄影' : it.v && it.d >= 60 ? '長影片' : '';
+
+  /** 大約可以省多少：長影片＋連拍（2 秒內連著拍的，只留一張）＋截圖和螢幕錄影。只是估計。 */
+  DB.freeUp = function (list) {
+    list = list || DB.items;
+    let vid = 0, burst = 0, shot = 0;
+    const asc = list.slice().sort((a, b) => a.t - b.t);
+    let prev = null;
+    for (const it of asc) {
+      if (it.kind) shot += it.s;
+      else if (it.v && it.d >= 60) vid += it.s;
+      else if (!it.v && prev && !prev.v && it.t - prev.t <= 2000) burst += it.s;
+      if (!it.v) prev = it;
+    }
+    return { vid, burst, shot, total: vid + burst + shot };
+  };
+
+  /** 平均一張照片多大（算「省下的空間還能再拍幾張」） */
+  DB.avgPhoto = function () {
+    const ph = DB.items.filter(x => !x.v).slice(0, 500);
+    return ph.length ? ph.reduce((s, x) => s + x.s, 0) / ph.length : 3e6;
+  };
 
   /** 建議先清的月份：還沒清過、照片最多的那個月（不含這個月，這個月還在拍） */
   DB.suggest = function () {

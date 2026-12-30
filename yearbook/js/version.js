@@ -1,1 +1,1 @@
-window.WEB_VER = '1.0';
+window.WEB_VER = '1.1';

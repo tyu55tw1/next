@@ -5,34 +5,67 @@
 
   // ───────── 頁面內容 ─────────
 
+  // 封面：照片滿版，上面大大的襯線字年份，下面書名和名字
   V.coverPage = function (box, o) {
-    // o: {img, top, title, sub}
+    const name = store.get('opt', {}).name || '';
     box.innerHTML = `<div class="pg cover">${o.img ? `<img class="cv-img" src="${esc(thumb(o.img, 640))}" alt="">` : '<div class="cv-img empty"></div>'}
-      <div class="cv-band"></div>
-      <div class="cv-txt"><div class="cv-y">${esc(o.top)}</div><div class="cv-t">${esc(o.title)}</div><div class="cv-n">${esc(o.sub)}</div></div></div>`;
+      <div class="cv-shade"></div>
+      ${o.top ? `<div class="cv-y">${esc(o.top)}</div>` : ''}
+      <div class="cv-txt"><div class="cv-t">${esc(o.title)}</div><div class="cv-n">${esc(o.sub)}</div>${name ? `<div class="cv-name">${esc(name)}</div>` : ''}</div></div>`;
   };
 
-  V.monthPage = function (box, y, m, onDay) {
-    const ym = `${y}-${pad(m)}`, all = DB.month(ym);
+  /** 一個月的月曆格子（7 欄），回傳每格的 HTML 和列數 */
+  function calCells(y, m) {
+    const ym = `${y}-${pad(m)}`;
     const days = new Date(y, m, 0).getDate();
     const start = (new Date(y, m - 1, 1).getDay() - ws() + 7) % 7;
-    const wk = [...Array(7)].map((_, i) => `<i>${WEEK[(i + ws()) % 7]}</i>`).join('');
-    let cells = '';
-    for (let i = 0; i < start; i++) cells += '<span class="c out"></span>';
+    const done = DB.done()[ym];
+    const cells = [];
+    for (let i = 0; i < start; i++) cells.push('<span class="c out"></span>');
     for (let d = 1; d <= days; d++) {
       const key = `${ym}-${pad(d)}`, a = DB.day(key);
       if (a.length) {
         const cv = DB.dayCover(key);
-        cells += `<button class="c has" data-day="${key}"><img loading="lazy" src="${esc(thumb(cv.k, 160))}" alt=""><span class="dn">${d}</span>${a.length > 1 ? `<span class="cnt">${a.length}</span>` : ''}</button>`;
-      } else cells += `<span class="c"><span class="dn">${d}</span></span>`;
+        cells.push(`<button class="c has" data-day="${key}"><img loading="lazy" src="${esc(thumb(cv.k, 160))}" alt=""><span class="dn">${d}</span>${done ? '<span class="star">★</span>' : a.length > 1 ? `<span class="cnt">${a.length}</span>` : ''}</button>`);
+      } else cells.push(`<span class="c"><span class="dn">${d}</span></span>`);
     }
-    const tot = start + days, rows = Math.ceil(tot / 7);
-    for (let i = tot; i < rows * 7; i++) cells += '<span class="c out"></span>';
-    const done = DB.done()[ym];
-    box.innerHTML = `<div class="pg month">
-      <div class="mh"><b>${MON[m - 1]}</b><span class="my">${y}</span><em>${all.length ? fmtN(all.length) + ' 張' : '這個月沒有照片'}</em>${done ? '<span class="mini-stamp">已清理</span>' : ''}</div>
-      <div class="wk">${wk}</div><div class="cal r${rows}">${cells}</div></div>`;
+    const rows = Math.ceil(cells.length / 7);
+    while (cells.length < rows * 7) cells.push('<span class="c out"></span>');
+    return { cells, rows, done, n: DB.month(ym).length };
+  }
+  const wkHead = (from, to) => [...Array(to - from)].map((_, i) => `<i>${WEEK[(from + i + ws()) % 7]}</i>`).join('');
+  const colsOf = (cells, rows, from, to) => { let h = ''; for (let r = 0; r < rows; r++) for (let c = from; c < to; c++) h += cells[r * 7 + c]; return h; };
+
+  /** 月份跨頁：左頁＝月名＋前三天（日一二），右頁＝大大的月份數字＋後四天 */
+  V.monthL = function (box, y, m, onDay) {
+    const C = calCells(y, m);
+    box.innerHTML = `<div class="pg month L"><div class="mh"><b>${MON[m - 1]}</b><span class="my">${y}</span></div>
+      <div class="msub">${C.n ? fmtN(C.n) + ' 張' : '沒有照片'}${C.done ? '・<span class="done-t">★ 已清理</span>' : ''}</div>
+      <div class="wk w3">${wkHead(0, 3)}</div><div class="cal c3 r${C.rows}">${colsOf(C.cells, C.rows, 0, 3)}</div></div>`;
     if (onDay) box.addEventListener('click', e => { const c = e.target.closest('[data-day]'); if (c) onDay(c.dataset.day); });
+  };
+  V.monthR = function (box, y, m, onDay) {
+    const C = calCells(y, m);
+    box.innerHTML = `<div class="pg month R"><div class="mstrip">${MON.map((t, i) => `<span class="${i === m - 1 ? 'on' : ''}">${i + 1}</span>`).join('')}</div><div class="mnum">${pad(m)}</div>
+      <div class="msub r">&nbsp;</div>
+      <div class="wk w4">${wkHead(3, 7)}</div><div class="cal c4 r${C.rows}">${colsOf(C.cells, C.rows, 3, 7)}</div></div>`;
+    if (onDay) box.addEventListener('click', e => { const c = e.target.closest('[data-day]'); if (c) onDay(c.dataset.day); });
+  };
+  // 舊的單頁月曆（蓋章畫面用）
+  V.monthPage = function (box, y, m, onDay) {
+    const C = calCells(y, m);
+    box.innerHTML = `<div class="pg month one"><div class="mnum">${pad(m)}</div><div class="mh"><b>${MON[m - 1]}</b><span class="my">${y}</span></div>
+      <div class="wk">${wkHead(0, 7)}</div><div class="cal r${C.rows}">${C.cells.join('')}</div></div>`;
+    if (onDay) box.addEventListener('click', e => { const c = e.target.closest('[data-day]'); if (c) onDay(c.dataset.day); });
+  };
+
+  /** 封面右邊那頁：這一年 12 個月的目錄，點了翻到那個月 */
+  V.indexPage = function (box, y) {
+    const yi = DB.yearInfo.get(y) || { n: 0, months: [] };
+    box.innerHTML = `<div class="pg toc"><h3>${y}</h3><p class="sub">${fmtN(yi.n)} 張・點月份翻過去</p><div class="toc-l">${[...Array(12)].map((_, i) => {
+      const m = i + 1, a = DB.month(`${y}-${pad(m)}`), cv = a.length ? a[Math.floor(a.length / 2)] : null;
+      return `<button class="toc-i ${a.length ? '' : 'none'}" data-jump="${m}">${cv ? `<img loading="lazy" src="${esc(thumb(cv.k, 160))}" alt="">` : '<i></i>'}<b>${MON[i]}</b><span>${a.length ? fmtN(a.length) : '—'}</span>${DB.done()[`${y}-${pad(m)}`] ? '<em>★</em>' : ''}</button>`;
+    }).join('')}</div></div>`;
   };
 
   V.backPage = function (box, y) {
@@ -44,23 +77,36 @@
     const cv = bd ? DB.dayCover(bd) : null;
     box.innerHTML = `<div class="pg back">
       <h3>${y} 這一年</h3>
-      <div class="stats"><div><b>${fmtN(yi.photos)}</b><span>張照片</span></div><div><b>${fmtN(yi.videos)}</b><span>支影片</span></div><div><b>${fmtBytes(yi.bytes)}</b><span>占用空間</span></div></div>
-      ${bm ? `<p>拍最多的月份：<b>${bm} 月</b>（${fmtN(yi.months[bm])} 張）</p>` : ''}
-      ${bd ? `<p>拍最多的一天：<b>${+bd.slice(5, 7)}/${+bd.slice(8)}</b>（${bn} 張）</p>${cv ? `<button class="bd-img" data-day="${bd}"><img src="${esc(thumb(cv.k, 640))}" alt=""></button>` : ''}` : ''}
-      <p>已清理 <b>${done}</b> 個月</p>
-      <div class="end">— 完 —</div></div>`;
+      <div class="stats"><div><b>${fmtN(yi.photos)}</b><span>照片</span></div><div><b>${fmtN(yi.videos)}</b><span>影片</span></div></div>
+      <p class="sub">占用 ${fmtBytes(yi.bytes)}</p>
+      ${bm ? `<p>拍最多：<b>${MON[bm - 1]}</b>（${fmtN(yi.months[bm])} 張）</p>` : ''}
+      ${bd ? `<p>最多的一天：<b>${+bd.slice(5, 7)}/${+bd.slice(8)}</b>（${bn} 張）</p>${cv ? `<button class="bd-img" data-day="${bd}"><img src="${esc(thumb(cv.k, 320))}" alt=""></button>` : ''}` : ''}
+      <p>已清理 <b>${done}</b> 個月</p></div>`;
+  };
+  V.backCover = function (box, title) {
+    box.innerHTML = `<div class="pg bcover"><div class="bc-t">${esc(title)}</div><div class="end">— 完 —</div></div>`;
   };
 
-  // 年鑑：0 封面、1～12 月、13 封底
-  V.yearRender = (y, onDay) => (i, box) => {
-    if (i === 0) {
-      const yi = DB.yearInfo.get(y), cv = DB.yearCover(y);
-      const months = yi ? yi.months.filter(x => x > 0).length : 0;
-      V.coverPage(box, { img: cv && cv.k, top: String(y), title: DB.yearTitle(y), sub: `${fmtN(yi ? yi.n : 0)} 張・${months} 個月` });
-    } else if (i <= 12) V.monthPage(box, y, i, onDay);
-    else { V.backPage(box, y); if (onDay) box.addEventListener('click', e => { const c = e.target.closest('[data-day]'); if (c) onDay(c.dataset.day); }); }
-  };
+  /** 年鑑的 14 個跨頁：0 封面｜目錄、1～12 月、13 這一年｜封底 */
+  V.yearSpreads = (y, onDay, onJump) => ({
+    spreads: 14,
+    renderL: (s, box) => {
+      if (s === 0) {
+        const yi = DB.yearInfo.get(y), cv = DB.yearCover(y);
+        const months = yi ? yi.months.filter(x => x > 0).length : 0;
+        V.coverPage(box, { img: cv && cv.k, top: String(y), title: DB.yearTitle(y), sub: `${fmtN(yi ? yi.n : 0)} 張・${months} 個月` });
+      } else if (s <= 12) V.monthL(box, y, s, onDay);
+      else { V.backPage(box, y); box.addEventListener('click', e => { const c = e.target.closest('[data-day]'); if (c) onDay(c.dataset.day); }); }
+    },
+    renderR: (s, box) => {
+      if (s === 0) { V.indexPage(box, y); box.addEventListener('click', e => { const c = e.target.closest('[data-jump]'); if (c && !c.classList.contains('none')) onJump(+c.dataset.jump); }); }
+      else if (s <= 12) V.monthR(box, y, s, onDay);
+      else V.backCover(box, DB.yearTitle(y));
+    },
+    labelR: s => (s >= 1 && s <= 12 ? pad(s) : '')
+  });
 
+  V.yearLabel = j => j === 0 ? '封面' : j <= 12 ? pad(j) : '';
   const chipsHtml = (cur) => `<div class="mchips">${['封面', ...[...Array(12)].map((_, i) => (i + 1) + '月'), '封底'].map((t, i) => `<button data-p="${i}" class="${i === cur ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   function bindChips(host, book) {
     host.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) book.go(+b.dataset.p); });
@@ -73,64 +119,146 @@
   // ───────── 年鑑分頁 ─────────
   const Y = V.Y = { year: null, page: 0 };
 
+  /** 年份轉盤書架：一年一本厚厚的書，沿著弧線斜斜地疊；上下轉動，正中間那本放大、左邊年份前面有 ▶ */
+  V.wheelShelf = function (host, o) {
+    const years = DB.years.slice().sort((a, b) => a - b);     // 上面舊、下面新
+    const n = years.length;
+    const box = el(`<div class="wshelf"><div class="ws-view"></div>${years.map(() => '<div class="ws-snap"></div>').join('')}</div>`);
+    host.appendChild(box);
+    const view = $('.ws-view', box);
+    view.innerHTML = years.map((y, i) => {
+      const yi = DB.yearInfo.get(y), cv = DB.yearCover(y);
+      return `<div class="ws-item" data-i="${i}" style="--bc:${esc(DB.yearColor(y))}">
+        <div class="ws-year"><span class="tri">▶</span>${y}</div>
+        <button class="tbook" data-y="${y}"><div class="tb-cover">${cv ? `<img loading="lazy" src="${esc(thumb(cv.k, 640))}" alt="">` : ''}<span class="tb-y">${y}</span><span class="tb-n">${fmtN(yi.n)} 張</span></div><i class="tb-pages"></i><i class="tb-strip"></i></button>
+        <button class="tb-clean" data-clean="${y}">✦ 清理</button></div>`;
+    }).join('');
+    const items = $$('.ws-item', view);
+    let S = 100, H = 600, cur = -1, timer;
+    const geom = () => {
+      H = box.clientHeight; S = Math.max(80, Math.round(Math.min(box.clientWidth * 0.36, H * 0.24)));
+      box.style.setProperty('--S', S + 'px'); box.style.setProperty('--H', H + 'px');
+      box.style.setProperty('--BW', Math.round(Math.min(box.clientWidth * 0.52, H * 0.4)) + 'px');
+    };
+    const paint = () => {
+      const pos = box.scrollTop / S;
+      items.forEach((it, i) => {
+        const d = i - pos, a = Math.abs(d);
+        if (a > 4) { it.style.visibility = 'hidden'; return; }
+        it.style.visibility = '';
+        const y = d * S * 0.9 - Math.sign(d) * a * a * S * 0.04;
+        const x = Math.pow(a, 1.3) * S * 0.22;
+        const rot = d * 9;
+        const sc = 1 - Math.min(a, 3) * 0.1;
+        it.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        it.style.zIndex = String(100 - Math.round(a * 10));
+        it.style.opacity = String(Math.max(0, 1 - Math.max(0, a - 1.2) * 0.35));
+        const b = it.querySelector('.tbook'); b.style.transform = `rotate(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`;
+        const lb = it.querySelector('.ws-year'); lb.style.transform = `rotate(${(rot * 0.6).toFixed(1)}deg) scale(${(1 - Math.min(a, 2) * 0.12).toFixed(3)})`;
+      });
+      const c = Math.max(0, Math.min(n - 1, Math.round(pos)));
+      if (c !== cur) {
+        if (cur >= 0) haptic();
+        cur = c; items.forEach((it, i) => it.classList.toggle('on', i === c));
+        clearTimeout(timer); timer = setTimeout(() => { if (o.onPick) o.onPick(years[cur]); }, 160);
+      }
+    };
+    geom();
+    const start = Math.max(0, years.indexOf(o.year));
+    requestAnimationFrame(() => { geom(); box.scrollTop = start * S; paint(); });
+    box.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(() => { const p = box.scrollTop / S; geom(); box.scrollTop = p * S; paint(); }).observe(box);
+    box.addEventListener('click', e => {
+      const cl = e.target.closest('[data-clean]'); if (cl) { o.onClean(+cl.dataset.clean); return; }
+      const b = e.target.closest('.tbook'); if (!b) return;
+      const i = years.indexOf(+b.dataset.y);
+      if (i !== cur) box.scrollTo({ top: i * S, behavior: 'smooth' });
+      else o.onOpen(+b.dataset.y);
+    });
+    return { scrollTo: y => { const i = years.indexOf(y); if (i >= 0) box.scrollTo({ top: i * S, behavior: 'smooth' }); } };
+  };
+
+  const cleanYear = y => {
+    App.tab('clean');
+    setTimeout(() => { const h = document.getElementById('yh-' + y); if (h) h.scrollIntoView({ block: 'start' }); }, 60);
+  };
+
   V.year = function (main) {
     if (!DB.years.length) { main.innerHTML = '<div class="empty-big">相簿裡還沒有照片</div>'; return; }
     if (!Y.year || !DB.yearInfo.has(Y.year)) Y.year = DB.years[0];
     if (isWide()) return V.yearWide(main);
-    // 窄（外螢幕）：書架
-    main.innerHTML = `<div class="shelf">${DB.years.map(y => {
-      const yi = DB.yearInfo.get(y), cv = DB.yearCover(y);
-      return `<button class="ybook" data-y="${y}" style="--bc:${esc(DB.yearColor(y))}">
-        <div class="yb-3d">${cv ? `<img loading="lazy" src="${esc(thumb(cv.k, 320))}" alt="">` : ''}<span class="yb-y">${y}</span></div>
-        <div class="yb-cap"><b>${esc(DB.yearTitle(y))}</b><span>${fmtN(yi.n)} 張</span></div></button>`;
-    }).join('')}</div>`;
-    main.querySelector('.shelf').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) V.openYear(+b.dataset.y, 0); });
+    main.innerHTML = '';
+    V.wheelShelf(main, { year: Y.year, onPick: y => { Y.year = y; }, onOpen: y => V.openYear(y, 0), onClean: cleanYear });
   };
 
-  /** 窄螢幕：打開一年的翻頁書（全螢幕） */
+  /** 書上方的工具列：自動翻頁、清理這個月 */
+  const bookTools = () => `<div class="btools"><button data-t="auto">▶ 自動翻頁</button><button data-t="clean" class="pill">✦ 清理這個月</button></div>`;
+  function bindTools(host, getBook, getY) {
+    host.addEventListener('click', e => {
+      const t = e.target.closest('[data-t]'); if (!t) return;
+      const book = getBook(); if (!book) return;
+      if (t.dataset.t === 'auto') book.auto(!book.autoOn);
+      else { const s = book.i; if (s >= 1 && s <= 12) Clean.open(`${getY()}-${pad(s)}`); else toast('先翻到要清的月份'); }
+    });
+  }
+  function syncTools(host, book) {
+    const a = $('[data-t=auto]', host); if (a) a.textContent = book.autoOn ? '❚❚ 停止' : '▶ 自動翻頁';
+    const c = $('[data-t=clean]', host); if (c) c.style.visibility = book.i >= 1 && book.i <= 12 ? '' : 'hidden';
+  }
+
+  /** 打開一年：跨頁翻頁書（全螢幕，黑底） */
   V.openYear = function (y, page, day) {
     Y.year = y;
-    const n = el(`<div class="pagewrap"><div class="bar"><button class="back">‹</button><h2>${esc(DB.yearTitle(y))}</h2><button class="more">⋯</button></div>
-      <div class="bookbox"></div>${chipsHtml(page || 0)}<p class="hint">左右滑動翻頁・點有照片的日子看那天</p></div>`);
-    const L = Layers.push(n);
+    const n = el(`<div class="pagewrap bookpage" style="--bc:${esc(DB.yearColor(y))}"><div class="bar"><button class="back">‹</button><h2 class="ttl">${esc(DB.yearTitle(y))}</h2><button class="more">⋯</button></div>
+      ${bookTools()}<div class="bookbox"></div>${chipsHtml(page || 0)}<p class="hint">左右滑動翻頁・點有照片的日子看那天・點書名可以改</p></div>`);
+    const L = Layers.push(n, { kind: 'page dark', onClose: () => book.auto(false) });
     const onDay = k => V.openDay(k);
-    const book = new FlipBook($('.bookbox', n), {
-      pages: 14, start: page || 0, color: DB.yearColor(y), render: V.yearRender(y, onDay),
-      onPage: i => { Y.page = i; syncChips(n, i); }
-    });
+    const book = new FlipBook($('.bookbox', n), Object.assign(V.yearSpreads(y, onDay, m => book.go(m)), {
+      start: page || 0, color: DB.yearColor(y),
+      onPage: i => { Y.page = i; syncChips(n, i); syncTools(n, book); }, onAuto: () => syncTools(n, book)
+    }));
     bindChips(n, book);
+    bindTools(n, () => book, () => y);
+    syncTools(n, book);
+    const after = () => { $('h2', n).textContent = DB.yearTitle(y); n.style.setProperty('--bc', DB.yearColor(y)); book.setColor(DB.yearColor(y)); book.refresh(); };
     $('.back', n).onclick = () => Layers.close(L);
-    $('.more', n).onclick = () => V.yearMenu(y, () => { $('h2', n).textContent = DB.yearTitle(y); book.setColor(DB.yearColor(y)); book.refresh(); });
-    n.addEventListener('click', e => { if (e.target.closest('.mh')) { const p = book.i; if (p >= 1 && p <= 12) V.openMonth(`${y}-${pad(p)}`); } });
+    $('.more', n).onclick = () => V.yearMenu(y, after);
+    $('.ttl', n).onclick = async () => { const t = await prompt1('書名', DB.yearTitle(y), `${y} 年鑑`); if (t != null) { DB.setYearCfg(y, { title: t || '' }); after(); } };
+    n.addEventListener('click', e => { if (e.target.closest('.leaf .mh')) { const p = book.i; if (p >= 1 && p <= 12) V.openMonth(`${y}-${pad(p)}`); } });
     setTimeout(() => syncChips(n, page || 0), 50);
     if (day) setTimeout(() => V.openDay(day), 380);
   };
 
-  /** 打開大螢幕：左邊翻頁書、右邊那個月的照片 */
+  /** 打開大螢幕：左邊年份轉盤、右邊那一年的跨頁翻頁書 */
   V.yearWide = function (main) {
-    const y = Y.year;
-    main.innerHTML = `<div class="wide">
-      <section class="wl">
-        <div class="yrow">${DB.years.map(x => `<button data-y="${x}" class="${x === y ? 'on' : ''}">${x}</button>`).join('')}</div>
-        <div class="wl-head"><b>${esc(DB.yearTitle(y))}</b><button class="more">⋯</button></div>
-        <div class="bookbox"></div>${chipsHtml(Y.page)}
-      </section>
-      <section class="wr"><div class="mp"></div></section></div>`;
-    const right = $('.mp', main);
-    const showRight = (i, hiDay) => {
-      if (i >= 1 && i <= 12) V.monthPanel(right, `${y}-${pad(i)}`, hiDay);
-      else V.yearPanel(right, y, m => book.go(m));
+    main.innerHTML = `<div class="wide"><section class="wl"></section><section class="wr"><div class="wr-head"><b class="ttl"></b><button class="more">⋯</button></div>${bookTools()}<div class="bookbox"></div><div class="chipsbox"></div><p class="hint">左右滑動翻頁・點有照片的日子看那天・點月份標題看整個月</p></section></div>`;
+    const wr = $('.wr', main);
+    let book = null, shownY = null;
+    const showBook = (y, page) => {
+      if (shownY === y && book) return;
+      if (book) book.auto(false);
+      shownY = y; Y.year = y;
+      wr.style.setProperty('--bc', DB.yearColor(y));
+      $('.wr-head b', wr).textContent = DB.yearTitle(y);
+      $('.bookbox', wr).innerHTML = '';
+      $('.chipsbox', wr).innerHTML = chipsHtml(page || 0);
+      const bk = book = new FlipBook($('.bookbox', wr), Object.assign(V.yearSpreads(y, k => V.openDay(k), m => bk.go(m)), {
+        start: page || 0, color: DB.yearColor(y),
+        onPage: i => { Y.page = i; syncChips(wr, i); syncTools(wr, bk); }, onAuto: () => syncTools(wr, bk)
+      }));
+      Y.page = page || 0;
+      syncTools(wr, bk);
+      setTimeout(() => syncChips(wr, page || 0), 50);
     };
-    const book = V.Y.book = new FlipBook($('.bookbox', main), {
-      pages: 14, start: Y.page, color: DB.yearColor(y),
-      render: V.yearRender(y, k => { const m = +k.slice(5, 7); if (book.i !== m) book.go(m); showRight(m, k); }),
-      onPage: i => { Y.page = i; syncChips(main, i); showRight(i); }
-    });
-    bindChips(main, book);
-    $('.yrow', main).addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) { Y.year = +b.dataset.y; App.render(); } });
-    $('.wl-head .more', main).onclick = () => V.yearMenu(y, () => App.render());
-    showRight(Y.page, Y.hiDay); Y.hiDay = null;
-    setTimeout(() => { syncChips(main, Y.page); const on = $('.yrow .on', main); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 50);
+    $('.chipsbox', wr).addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b && book) book.go(+b.dataset.p); });
+    bindTools(wr, () => book, () => shownY);
+    wr.addEventListener('click', e => { if (e.target.closest('.leaf .mh') && book) { const p = book.i; if (p >= 1 && p <= 12) V.openMonth(`${shownY}-${pad(p)}`); } });
+    const again = () => { const p = Y.page; shownY = null; showBook(Y.year, p); };
+    $('.wr-head .more', wr).onclick = () => V.yearMenu(shownY, again);
+    $('.wr-head .ttl', wr).onclick = async () => { const t = await prompt1('書名', DB.yearTitle(shownY), `${shownY} 年鑑`); if (t != null) { DB.setYearCfg(shownY, { title: t || '' }); again(); } };
+    showBook(Y.year, Y.page);
+    V.wheelShelf($('.wl', main), { year: Y.year, onPick: y => showBook(y, 0), onOpen: () => { if (book) book.go(1); }, onClean: cleanYear });
+    if (Y.hiDay) { const k = Y.hiDay; Y.hiDay = null; setTimeout(() => V.openDay(k), 400); }
   };
 
   /** 右邊：封面／封底時列出 12 個月 */
@@ -254,7 +382,7 @@
   V.yearMenu = function (y, after) {
     menu(DB.yearTitle(y), [
       { t: '改書名', f: async () => { const t = await prompt1('書名', DB.yearTitle(y), `${y} 年鑑`); if (t != null) { DB.setYearCfg(y, { title: t || '' }); after(); } } },
-      { t: '換封面', f: async () => { const k = await V.pickPhoto(`挑 ${y} 年的封面`, yearDayCovers(y)); if (k) { DB.setYearCfg(y, { cover: k }); after(); } } },
+      { t: '換封面', f: async () => { const k = await V.pickCover(y); if (k) { DB.setYearCfg(y, { cover: k }); after(); } } },
       { t: '換顏色', f: async () => { const c = await V.pickColor(DB.yearColor(y)); if (c) { DB.setYearCfg(y, { color: c }); after(); } } },
       { t: '恢復原本的書名、封面、顏色', f: () => { const all = store.get('years', {}); delete all[y]; store.set('years', all); after(); } }
     ]);
@@ -264,6 +392,30 @@
     for (const [k] of DB.byDay) if (k.startsWith(y + '-')) { const c = DB.dayCover(k); if (c && !c.v) out.push(c); }
     return out;
   }
+
+  /** 選封面：一次 8 張候選（我的最愛、拍很多的日子優先），照片上疊著年份，看起來就是封面的樣子；可以換一批 */
+  V.pickCover = (y) => new Promise(res => {
+    const all = yearDayCovers(y);
+    const score = it => (it.f ? 1e6 : 0) + DB.day(it.day).length;
+    const ranked = all.slice().sort((a, b) => score(b) - score(a));
+    let page = 0, chosen = DB.yearCover(y) ? DB.yearCover(y).k : null;
+    const n = el(`<div class="picker cover-pick"><div class="cp-bar"><h3>選 ${y} 的封面</h3><button class="btn sm ghost" data-a="more">↻ 換一批</button><button class="btn sm primary" data-a="ok">✓ 好了</button></div><div class="cp-grid"></div><p class="sub center">全部 ${all.length} 天，每天一張代表照</p></div>`);
+    const grid = $('.cp-grid', n);
+    const drawGrid = () => {
+      const part = ranked.slice(page * 8, page * 8 + 8);
+      grid.innerHTML = part.map(it => `<button class="cp ${it.k === chosen ? 'on' : ''}" data-k="${it.k}"><img loading="lazy" src="${esc(thumb(it.k, 320))}" alt=""><span class="cp-y">${y}</span><i class="cp-ck"></i></button>`).join('');
+    };
+    drawGrid();
+    let done = false;
+    const L = Layers.push(n, { kind: 'sheet', onClose: () => { if (!done) res(null); } });
+    n.addEventListener('click', e => {
+      const a = e.target.closest('[data-a]');
+      if (a && a.dataset.a === 'more') { page = (page + 1) * 8 >= ranked.length ? 0 : page + 1; drawGrid(); return; }
+      if (a && a.dataset.a === 'ok') { done = true; Layers.close(L); res(chosen); return; }
+      const c = e.target.closest('.cp'); if (!c) return;
+      chosen = c.dataset.k; $$('.cp', grid).forEach(x => x.classList.toggle('on', x === c)); haptic();
+    });
+  });
 
   V.pickPhoto = (title, list) => new Promise(res => {
     const n = el(`<div class="picker"><h3>${esc(title)}</h3><p class="sub">每天一張代表照，點一張就好</p><div class="grid">${list.map(it => `<button class="th" data-k="${it.k}"><img loading="lazy" src="${esc(thumb(it.k, 320))}" alt=""></button>`).join('')}</div></div>`);
@@ -338,7 +490,7 @@
     App.tab('year', true);
     Y.year = y; Y.page = m || 0;
     const day = m && d ? `${y}-${pad(m)}-${pad(d)}` : null;
-    if (isWide()) { Y.hiDay = day; App.render(); }
+    if (isWide()) { Y.hiDay = day && DB.day(day).length ? day : null; App.render(); }
     else { App.render(); V.openYear(y, m || 0, day && DB.day(day).length ? day : null); }
   };
 
@@ -410,31 +562,34 @@
     remove(id) { Books.save(Books.all().filter(x => x.id !== id)); },
     items(b) { return b.keys.map(k => DB.byKey.get(k)).filter(Boolean).sort((x, y) => x.t - y.t); },
     open(b) {
-      const n = el(`<div class="pagewrap"><div class="bar"><button class="back">‹</button><h2></h2><button class="more">⋯</button></div><div class="bookbox"></div><p class="hint">左右滑動翻頁</p></div>`);
-      const L = Layers.push(n);
+      const n = el(`<div class="pagewrap bookpage"><div class="bar"><button class="back">‹</button><h2></h2><button class="more">⋯</button></div><div class="btools"><button data-t="auto">▶ 自動翻頁</button></div><div class="bookbox"></div><p class="hint">左右滑動翻頁・一張照片一個跨頁</p></div>`);
+      const L = Layers.push(n, { kind: 'page dark', onClose: () => book && book.auto(false) });
+      n.querySelector('.btools').addEventListener('click', e => { if (e.target.closest('[data-t=auto]') && book) book.auto(!book.autoOn); });
       let book;
       const draw = () => {
         b = Books.all().find(x => x.id === b.id) || b;
-        const items = Books.items(b), per = 4, pages = 2 + Math.ceil(items.length / per);
+        const items = Books.items(b), N = items.length, spreads = N + 2;
         $('h2', n).textContent = b.title;
+        n.style.setProperty('--bc', b.color);
         $('.bookbox', n).innerHTML = '';
+        const cv = (b.cover && DB.byKey.get(b.cover)) || items.find(x => !x.v) || items[0];
+        const span = N ? (items[0].day === items[N - 1].day ? fmtDay(items[0].y, items[0].m, items[0].dd) : `${items[0].y}/${items[0].m}/${items[0].dd} ～ ${items[N - 1].y}/${items[N - 1].m}/${items[N - 1].dd}`) : '';
+        const half = (it, side, num) => `<div class="pg photo ${side}"><div class="half"><img loading="lazy" src="${esc(thumb(it.k, 1080))}" alt="" data-k="${it.k}"></div>${it.v ? '<span class="vd">▶</span>' : ''}<span class="pnum">${num}</span>${side === 'R' ? `<span class="pdate">${esc(fmtDay(it.y, it.m, it.dd))}</span>` : ''}</div>`;
+        const open = e => { const im = e.target.closest('[data-k]'); if (!im) return; const idx = items.findIndex(x => x.k === im.dataset.k); V.viewer(items, idx, { book: b, onChange: draw }); };
         book = new FlipBook($('.bookbox', n), {
-          pages, start: book ? Math.min(book.i, pages - 1) : 0, color: b.color,
-          render: (i, box) => {
-            if (i === 0) {
-              const cv = (b.cover && DB.byKey.get(b.cover)) || items.find(x => !x.v) || items[0];
-              const span = items.length ? (items[0].day === items[items.length - 1].day ? fmtDay(items[0].y, items[0].m, items[0].dd) : `${items[0].y}/${items[0].m}/${items[0].dd} ～ ${items[items.length - 1].y}/${items[items.length - 1].m}/${items[items.length - 1].dd}`) : '';
-              V.coverPage(box, { img: cv && cv.k, top: '', title: b.title, sub: `${items.length} 張・${span}` });
-            } else if (i === pages - 1) {
-              box.innerHTML = `<div class="pg back"><h3>${esc(b.title)}</h3><p>${items.length} 張照片</p><div class="end">— 完 —</div></div>`;
-            } else {
-              const part = items.slice((i - 1) * per, i * per);
-              const d0 = part[0], d1 = part[part.length - 1];
-              box.innerHTML = `<div class="pg photos n${part.length}"><div class="ph">${part.map(it => `<button class="pp" data-k="${it.k}"><img loading="lazy" src="${esc(thumb(it.k, 640))}" alt="">${it.v ? '<span class="vd">▶</span>' : ''}</button>`).join('')}</div>
-                <div class="pcap">${d0 ? esc(d0.day === d1.day ? fmtDay(d0.y, d0.m, d0.dd) : `${d0.m}/${d0.dd} ～ ${d1.m}/${d1.dd}`) : ''}<span>${i}</span></div></div>`;
-              box.addEventListener('click', e => { const p = e.target.closest('[data-k]'); if (!p) return; const idx = items.findIndex(x => x.k === p.dataset.k); V.viewer(items, idx, { book: b, onChange: draw }); });
-            }
-          }
+          spreads, start: book ? Math.min(book.i, spreads - 1) : 0, color: b.color,
+          renderL: (s, box) => {
+            if (s === 0) V.coverPage(box, { img: cv && cv.k, top: '', title: b.title, sub: `${N} 張` });
+            else if (s <= N) { box.innerHTML = half(items[s - 1], 'L', s * 2 - 1); box.addEventListener('click', open); }
+            else box.innerHTML = `<div class="pg back"><h3>${esc(b.title)}</h3><p>${N} 張照片</p><p class="sub">${esc(span)}</p></div>`;
+          },
+          renderR: (s, box) => {
+            if (s === 0) box.innerHTML = `<div class="pg toc title"><h3>${esc(b.title)}</h3><p class="sub">${esc(span)}</p><p class="sub">${N} 張・往左翻開始看</p></div>`;
+            else if (s <= N) { box.innerHTML = half(items[s - 1], 'R', s * 2); box.addEventListener('click', open); }
+            else V.backCover(box, b.title);
+          },
+          labelR: s => (s >= 1 && s <= N ? String(s) : ''),
+          onAuto: () => { const a = $('[data-t=auto]', n); if (a) a.textContent = book.autoOn ? '❚❚ 停止' : '▶ 自動翻頁'; }
         });
       };
       draw();

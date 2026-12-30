@@ -1,150 +1,167 @@
-// 3D 翻頁書：一次看一頁，手指往左拖就把這頁翻過去（以書背為軸轉 180 度），往右拖翻回上一頁。
-// 點頁面左右兩側的邊也能翻。頁面內容由 render(i, 容器) 畫。
+// 3D 跨頁翻頁書（1.1 改版，照實體書的樣子）：
+// 打開是左右兩頁的跨頁，書背在中間；還沒翻的頁疊在右邊、一張比一張往後，露出右上角的月份數字；
+// 翻過的頁疊在左邊。手指左右拖，紙張以書背為軸跟著手指翻（中間會拱起來），放手停在最近的跨頁。
+// 點左右疊起來的頁邊會直接翻到那裡。可以自動翻頁（一直循環，碰一下就停）。
+//
+// 用法：new FlipBook(容器, { spreads: 跨頁數, start, renderL(s, 容器), renderR(s, 容器), labelR(s), onPage(s), color })
+//   跨頁 s 的左頁 = renderL(s)，右頁 = renderR(s)。
 (function () {
+  const NEAR = 2;     // 前後幾頁畫內容
+  const SHOW = 7;     // 兩邊各露出幾張頁邊
+
   class FlipBook {
     constructor(host, o) {
-      this.o = o; this.n = o.pages; this.i = Math.max(0, Math.min(o.start || 0, this.n - 1));
-      this.color = o.color || '#2F5D50';
-      this.root = el(`<div class="fb" style="--bc:${esc(this.color)}">
-        <div class="fb-stage">
-          <div class="fb-edge"></div>
-          <div class="fb-page fb-under"></div>
-          <div class="fb-page fb-cur"></div>
-          <div class="fb-shade"></div>
-          <div class="fb-leaf"><div class="fb-page fb-front"></div><div class="fb-page fb-back"><div class="paper"></div></div></div>
-          <button class="fb-hot l" aria-label="上一頁"></button><button class="fb-hot r" aria-label="下一頁"></button>
-        </div></div>`);
+      this.o = o; this.n = o.spreads; this.i = Math.max(0, Math.min(o.start || 0, this.n - 1)); this.pos = this.i;
+      this.color = o.color || '#F2C230';
+      this.root = el(`<div class="fan" style="--bc:${esc(this.color)}"><div class="fan-book"><div class="fan-base"></div><div class="fan-spine"></div></div></div>`);
       host.appendChild(this.root);
-      this.stage = $('.fb-stage', this.root);
-      this.cur = $('.fb-cur', this.root); this.under = $('.fb-under', this.root);
-      this.leaf = $('.fb-leaf', this.root); this.front = $('.fb-front', this.root); this.shade = $('.fb-shade', this.root);
-      this.draw(this.cur, this.i);
-      this.leaf.style.display = 'none';
-      // 書的比例固定 3:3.9，放進可用的空間（不管直的橫的螢幕都不會變形）
-      const fit = () => {
-        const W = this.root.clientWidth - 14, H = this.root.clientHeight, r = 3 / 3.9;
-        if (W <= 0 || H <= 0) return;
-        let w = W, h = W / r;
-        if (h > H) { h = H; w = H * r; }
-        this.stage.style.width = Math.floor(w) + 'px'; this.stage.style.height = Math.floor(h) + 'px';
-      };
-      fit();
-      if (window.ResizeObserver) new ResizeObserver(fit).observe(this.root);
-      $('.fb-hot.l', this.root).addEventListener('click', () => this.prev());
-      $('.fb-hot.r', this.root).addEventListener('click', () => this.next());
+      this.book = $('.fan-book', this.root);
+      this.base = $('.fan-base', this.root);   // 第 0 個跨頁的左頁（封面），一直墊在最下面
+      this.leaves = [];
+      for (let j = 0; j < this.n; j++) {
+        const lf = el(`<div class="leaf" data-j="${j}"><div class="pg-face front"></div><div class="pg-face back"></div></div>`);
+        this.book.appendChild(lf);
+        this.leaves.push({ el: lf, front: lf.firstChild, back: lf.lastChild, drawn: false });
+      }
+      this.drawBox(this.base, 'L', 0);
+      this.fit();
+      if (window.ResizeObserver) new ResizeObserver(() => this.fit()).observe(this.root);
+      this.layout(false);
       this.drag();
+      this.root.addEventListener('click', e => {
+        if (this.moved) { e.stopPropagation(); e.preventDefault(); this.moved = false; return; }
+        const lf = e.target.closest('.leaf'); if (!lf) return;
+        const j = +lf.dataset.j, s = this.i;
+        if (j === s || j === s - 1) return;            // 正在看的兩頁：交給頁面自己處理
+        e.stopPropagation(); e.preventDefault();
+        this.go(j > s ? j : j + 1);
+      }, true);
     }
-    draw(box, i) {
+
+    /** 一頁寬 P、高 1.6P；整本書寬 2P，兩邊再留頁邊 */
+    fit() {
+      const B = this.root.clientWidth, H = this.root.clientHeight;
+      if (B <= 0 || H <= 0) return;
+      const P = Math.floor(Math.min((B - 8) / 2.36, (H - 12) / 1.64));
+      this.P = P;
+      this.book.style.width = (2 * P) + 'px'; this.book.style.height = Math.round(P * 1.6) + 'px';
+      this.root.style.setProperty('--P', P + 'px');
+    }
+
+    drawBox(box, side, s) {
       box.innerHTML = '';
-      box.dataset.i = i;
-      if (i < 0 || i >= this.n) return;
-      const inner = document.createElement('div');   // 每次換新容器，舊的點擊監聽不會疊上去
+      if (s < 0 || s >= this.n) { box.classList.add('blank'); return; }
+      box.classList.remove('blank');
+      const inner = document.createElement('div');
       inner.className = 'fb-in';
       box.appendChild(inner);
-      this.o.render(i, inner);
+      (side === 'L' ? this.o.renderL : this.o.renderR)(s, inner);
     }
-    setColor(c) { this.color = c; this.root.style.setProperty('--bc', c); }
-    refresh() { this.draw(this.cur, this.i); }
-    go(i, anim) {
-      i = Math.max(0, Math.min(i, this.n - 1));
-      if (i === this.i || this.busy) return;
-      if (anim === false || Math.abs(i - this.i) > 1) {
-        // 跳很多頁：快速翻一下
-        const dir = i > this.i ? 1 : -1;
-        this.i = i - dir;
-        this.flip(dir);
-        return;
-      }
-      this.flip(i > this.i ? 1 : -1);
+    /** 紙張 j：正面 = 跨頁 j 的右頁，背面 = 跨頁 j+1 的左頁 */
+    ensure() {
+      const c = Math.round(this.pos);
+      this.leaves.forEach((lf, j) => {
+        const near = j >= c - NEAR - 1 && j <= c + NEAR;
+        if (near && !lf.drawn) { this.drawBox(lf.front, 'R', j); this.drawBox(lf.back, 'L', j + 1); lf.drawn = true; }
+        else if (!near && (lf.drawn || !lf.front.firstChild)) {
+          lf.front.innerHTML = `<div class="edge-num">${esc(this.o.labelR ? this.o.labelR(j) : '')}</div>`;
+          lf.back.innerHTML = '';
+          lf.drawn = false;
+        }
+      });
     }
-    next() { if (this.i < this.n - 1) this.flip(1); }
-    prev() { if (this.i > 0) this.flip(-1); }
 
-    /** 準備翻：dir 1＝往後翻，-1＝往前翻 */
-    prep(dir) {
-      const to = this.i + dir;
-      if (to < 0 || to >= this.n) return false;
-      this.dir = dir;
-      this.leaf.style.transition = 'none';
-      this.leaf.style.display = '';
-      if (dir === 1) {
-        this.draw(this.front, this.i);      // 翻起來的是現在這頁
-        this.draw(this.under, to);          // 底下露出下一頁
-        this.cur.style.visibility = 'hidden';
-        this.setAngle(0);
-      } else {
-        this.draw(this.front, to);          // 從左邊翻回來的是上一頁
-        this.draw(this.under, this.i);
-        this.cur.style.visibility = 'hidden';
-        this.setAngle(-180);
-      }
-      return true;
+    layout(anim) {
+      this.ensure();
+      const P = this.P || 200;
+      this.leaves.forEach((lf, j) => {
+        const s = lf.el.style;
+        let a, tx, tz, op = 1, d;
+        if (this.pos <= j) {                     // 還沒翻：疊在右邊
+          d = j - this.pos;
+          const k = Math.min(d, SHOW);
+          a = -k * 1.2; tx = k * P * 0.035; tz = -k * P * 0.045;
+          if (d > SHOW) op = Math.max(0, 1 - (d - SHOW));
+        } else if (this.pos >= j + 1) {          // 翻過了：疊在左邊
+          d = this.pos - j - 1;
+          const k = Math.min(d, SHOW);
+          a = -180 + k * 1.2; tx = -k * P * 0.035; tz = -k * P * 0.045;
+          if (d > SHOW) op = Math.max(0, 1 - (d - SHOW));
+        } else {                                 // 正在翻
+          const f = this.pos - j;
+          a = -180 * f; tx = 0; tz = Math.sin(f * Math.PI) * P * 0.28;
+          d = 0;
+        }
+        if (d > SHOW + 2) { if (s.display !== 'none') s.display = 'none'; return; }     // 工廠加：很厚的書，看不到的頁不畫
+        if (s.display) s.display = '';
+        s.transition = anim ? 'transform .5s cubic-bezier(.3,.75,.3,1), opacity .3s' : 'none';
+        s.transform = `translate3d(${tx.toFixed(1)}px,0,${tz.toFixed(1)}px) rotateY(${a.toFixed(2)}deg)`;
+        s.opacity = String(op);
+        s.visibility = op <= 0 ? 'hidden' : '';
+        s.zIndex = String(this.pos <= j ? 1000 - j : 1000 - Math.round((this.pos - j) * 10));
+      });
+      // 書往翻的那邊微微轉一點，看起來比較立體
+      this.base.style.opacity = this.pos < 0.02 ? '1' : '1';
     }
-    setAngle(a) {
-      this.angle = a;
-      this.leaf.style.transform = `rotateY(${a}deg)`;
-      const p = Math.abs(a) / 180;  // 0～1
-      this.shade.style.opacity = String(Math.sin(p * Math.PI) * 0.5);
-      this.leaf.classList.toggle('past', a < -90);
+
+    setColor(c) { this.color = c; this.root.style.setProperty('--bc', c); }
+    refresh() { this.drawBox(this.base, 'L', 0); this.leaves.forEach(l => l.drawn = false); this.layout(false); }
+    go(j, quiet) {
+      j = Math.max(0, Math.min(j, this.n - 1));
+      if (j === this.i) return;
+      this.i = j; this.pos = j;
+      if (!quiet) haptic();
+      this.layout(true);
+      if (this.o.onPage) this.o.onPage(j);
     }
-    finish(done, fast) {
-      const to = done ? (this.dir === 1 ? -180 : 0) : (this.dir === 1 ? 0 : -180);
-      this.busy = true;
-      this.leaf.style.transition = `transform ${fast ? 0.28 : 0.42}s cubic-bezier(.3,.7,.3,1)`;
-      requestAnimationFrame(() => this.setAngle(to));
-      const end = () => {
-        this.leaf.removeEventListener('transitionend', end); clearTimeout(this._t);
-        if (done) this.i += this.dir;
-        this.draw(this.cur, this.i);
-        this.cur.style.visibility = '';
-        this.leaf.style.display = 'none';
-        this.under.innerHTML = ''; this.front.innerHTML = '';
-        this.shade.style.opacity = '0';
-        this.busy = false;
-        if (done && this.o.onPage) this.o.onPage(this.i);
-      };
-      this.leaf.addEventListener('transitionend', end);
-      this._t = setTimeout(end, 700);
+    next() { this.go(this.i + 1); }
+    prev() { this.go(this.i - 1); }
+
+    /** 自動翻頁：一直循環，手指碰到書就停 */
+    auto(on) {
+      clearInterval(this._auto); this._auto = null;
+      if (on) this._auto = setInterval(() => this.go(this.i >= this.n - 1 ? 0 : this.i + 1, true), 2300);
+      if (this.o.onAuto) this.o.onAuto(!!on);
     }
-    flip(dir) {
-      if (this.busy || !this.prep(dir)) return;
-      haptic();
-      this.finish(true);
-    }
+    get autoOn() { return !!this._auto; }
+
     drag() {
-      let sx = 0, sy = 0, st = 0, on = false, moved = false, w = 1, pid = null;
-      const s = this.stage;
+      let sx = 0, sy = 0, st = 0, on = false, pid = null, base = 0, lastTick = 0;
+      const s = this.root;
+      this.moved = false;
       s.addEventListener('pointerdown', e => {
-        if (this.busy || e.button > 0) return;
-        sx = e.clientX; sy = e.clientY; st = performance.now(); on = true; moved = false; w = s.clientWidth; pid = e.pointerId;
+        if (e.button > 0) return;
+        if (this._auto) this.auto(false);
+        sx = e.clientX; sy = e.clientY; st = performance.now(); on = true; this.moved = false; pid = e.pointerId; base = this.i; lastTick = base;
       });
       s.addEventListener('pointermove', e => {
         if (!on || e.pointerId !== pid) return;
         const dx = e.clientX - sx, dy = e.clientY - sy;
-        if (!moved) {
+        if (!this.moved) {
           if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) { if (Math.abs(dy) > 14) on = false; return; }
-          if (!this.prep(dx < 0 ? 1 : -1)) { on = false; return; }
-          moved = true;
+          this.moved = true;
           try { s.setPointerCapture(pid); } catch (x) { }
         }
-        const p = Math.max(0, Math.min(1, Math.abs(dx) / w));
-        if (this.dir === 1) this.setAngle(dx < 0 ? -p * 180 : 0);
-        else this.setAngle(dx > 0 ? -180 + p * 180 : -180);
+        this.pos = Math.max(-0.15, Math.min(this.n - 0.85, base - dx / ((this.P || 200) * 1.6)));
+        const tick = Math.round(this.pos);
+        if (tick !== lastTick) { lastTick = tick; haptic(); }
+        this.layout(false);
       });
       const up = e => {
         if (!on || e.pointerId !== pid) return;
         on = false;
-        if (!moved) return;
+        if (!this.moved) return;
         const dx = e.clientX - sx, dt = performance.now() - st;
-        const p = Math.abs(dx) / w, fast = dt < 280 && Math.abs(dx) > 40;
-        const right = this.dir === 1 ? dx < 0 : dx > 0;
-        this.finish(right && (p > 0.3 || fast), fast);
-        if (right && (p > 0.3 || fast)) haptic();
+        let t = Math.round(this.pos);
+        if (dt < 280 && Math.abs(dx) > 30 && t === base) t = base + (dx < 0 ? 1 : -1);   // 快速一撥也翻一頁
+        t = Math.max(0, Math.min(this.n - 1, t));
+        const changed = t !== this.i;
+        this.i = t; this.pos = t;
+        this.layout(true);
+        if (changed && this.o.onPage) this.o.onPage(t);
       };
       s.addEventListener('pointerup', up);
-      s.addEventListener('pointercancel', e => { if (on && moved) { on = false; this.finish(false); } on = false; });
-      // 拖過就不要觸發頁面上的點擊
-      s.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+      s.addEventListener('pointercancel', () => { if (on) { on = false; this.pos = this.i; this.layout(true); } });
     }
   }
   window.FlipBook = FlipBook;

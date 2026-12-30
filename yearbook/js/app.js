@@ -7,7 +7,7 @@
 
   // ── 深淺色 ──
   window.appTheme = function () {
-    const t = opt().theme || 'auto';
+    const t = opt().theme || 'dark';
     const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     try { YB.bars(dark); } catch (e) { }
@@ -134,15 +134,18 @@
     const sw = (name, on) => `<button class="sw ${on ? 'on' : ''}" data-sw="${name}"><i></i></button>`;
     const n = el(`<div class="pagewrap"><div class="bar"><button class="back">‹</button><h2>設定</h2><span></span></div><div class="scroll set">
       <h4>外觀</h4>
-      <div class="si"><span>深淺色</span>${seg('theme', o.theme || 'auto', [['auto', '跟手機'], ['light', '淺色'], ['dark', '深色']])}</div>
+      <div class="si"><span>背景</span>${seg('theme', o.theme || 'dark', [['dark', '黑底'], ['light', '開燈'], ['auto', '跟手機']])}</div>
+      <div class="si"><span>封面上的名字</span><input class="inp nm" maxlength="20" placeholder="例如：小雨" value="${esc(o.name || '')}"></div>
       <div class="si"><span>月曆一週從</span>${seg('weekMon', o.weekMon ? 1 : 0, [[0, '星期日'], [1, '星期一']])}</div>
       <div class="si"><span>年鑑和那年今日放影片</span>${sw('video', o.video !== false)}</div>
       <h4>清理</h4>
       <div class="si"><span>搖一搖復原剛滑掉的</span>${sw('shake', o.shake !== false)}</div>
       <div class="si"><span>晚上整理提醒</span>${sw('rem', rem.on)}</div>
       <div class="si ${rem.on ? '' : 'dim2'}"><span>提醒時間</span><input type="time" class="inp tm" value="${pad(rem.h)}:${pad(rem.m)}"></div>
+      <h4>清理紀錄</h4>
+      ${(() => { const d = DB.done(), ks = Object.keys(d).sort().reverse(); return ks.length ? `<div class="hist">${ks.map(k => `<div class="hi"><b>${+k.slice(0, 4)} 年 ${MON[+k.slice(5) - 1]}</b><span>刪 ${fmtN(d[k].del || 0)} 張・省 ${fmtBytes(d[k].bytes || 0)}・${new Date(d[k].at).getMonth() + 1}/${new Date(d[k].at).getDate()}</span><i class="mini-stamp">已清理</i></div>`).join('')}</div>` : '<p class="sub">還沒有清完的月份</p>'; })()}
       <h4>小工具</h4>
-      <p class="sub">長按桌面 → 小工具 → 年年相簿 →「那年今日」：每天從往年的今天挑一張照片。</p>
+      <p class="sub">長按桌面 → 小工具 → 年年相簿，有兩個：「那年今日」每天從往年的今天挑一張照片；「這個月」是這個月的月曆頁，每天一張照片。</p>
       <h4>相簿</h4>
       <div class="si"><span>讀取權限</span><b>${{ full: '全部照片', partial: '只有挑的照片', none: '還沒允許', blocked: '不允許' }[DB.perm] || DB.perm}</b></div>
       ${DB.perm !== 'full' ? '<button class="btn ghost" data-a="perm">改成全部允許</button>' : ''}
@@ -184,6 +187,7 @@
       if (a.dataset.a === 'perm') { if (DB.perm === 'blocked') YB.openAppSettings(); else askPerm(); }
       if (a.dataset.a === 'reload') { toast('重新讀取中…'); await DB.load(); toast(`讀好了，共 ${fmtN(DB.items.length)} 張`); }
     });
+    $('.nm', n).addEventListener('change', () => setOpt({ name: $('.nm', n).value.trim() }));
     $('.tm', n).addEventListener('change', () => {
       const r = JSON.parse(YB.reminder()); const [h, m] = $('.tm', n).value.split(':').map(Number);
       if (!isNaN(h)) { YB.setReminder(r.on, h, m || 0, ''); if (r.on) updReminder(); }

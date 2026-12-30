@@ -16,7 +16,8 @@
       if (tt > now) continue;
       const v = rnd() < 0.06;
       const port = rnd() < 0.7;
-      items.push([(v ? 'v' : 'i') + (id++), tt, Math.floor((v ? 20e6 : 2.5e6) * (0.4 + rnd())), port ? 3000 : 4000, port ? 4000 : 3000, v ? 5 + Math.floor(rnd() * 50) : 0, rnd() < 0.03 ? 1 : 0]);
+      const kind = v ? (rnd() < 0.1 ? 2 : 0) : (rnd() < 0.06 ? 1 : 0);
+      items.push([(v ? 'v' : 'i') + (id++), tt, Math.floor((v ? 20e6 : 2.5e6) * (0.4 + rnd())), port ? 3000 : 4000, port ? 4000 : 3000, v ? 5 + Math.floor(rnd() * (rnd() < 0.2 ? 200 : 50)) : 0, rnd() < 0.03 ? 1 : 0, kind]);
     }
   }
   items.sort((a, b) => b[1] - a[1]);
