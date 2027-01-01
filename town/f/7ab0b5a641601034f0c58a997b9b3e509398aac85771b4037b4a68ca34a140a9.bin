@@ -22,7 +22,7 @@ const LV = (() => {
   }
   const hit = q => { if (!rects.length) return null; const w = wv(), x = (1 + (q[0] - w[0]) / w[2]) / 2 * innerWidth, y = (1 - (q[1] - w[1]) / w[3]) / 2 * innerHeight, r = rects.find(r => x > r[0] - 3 && x < r[2] + 3 && y > r[1] - 5 && y < r[3] + 5); return r && r.k; };
   /* ---- 工廠：把手機服務回的狀態換成辦公室裡誰在做什麼 ---- */
-  const WHAT = [[/冷知識|指定題目/, 'kepu', '冷知識', 1], [/怪談/, 'ghost', '怪談', 1], [/排抖音|FB/, 'upload', '抖音和臉書', 0, 'post'], [/留言/, 'comments', '整理留言', 0, 'own'], [/數據|週報|成績/, 'data', '算成績', 0, 'own'], [/歌|MV|助眠|小說/, 'claude', '影片', 1], [/./, 'eng', '老闆交代的工作', 0, 'own']];
+  const WHAT = [[/冷知識|指定題目/, 'kepu', '冷知識', 1], [/怪談/, 'ghost', '怪談', 1], [/排抖音|FB/, 'upload', '抖音和臉書', 0, 'post'], [/留言/, 'comments', '整理留言', 0, 'own'], [/數據|週報|成績/, 'data', '算成績', 0, 'own'], [/歌|MV|助眠|小說/, 'eng', '影片', 1], [/./, 'eng', '老闆交代的工作', 0, 'own']];
   const SHOW = ['script', 'draw', 'mix', 'check', 'wrap'], m2 = s => { const a = /(\d{1,2}):(\d\d)/.exec(s || ''); return a ? a[1] * 60 + +a[2] : null; };
   let F = null, ok = null, cur_ = null, mood = '';
   const stepOf = (t, vid, dflt) => !vid ? dflt : /審查|檢查|查證/.test(t) ? 'check' : /上傳|公開|說明欄/.test(t) ? 'wrap' : /會動|動起來/.test(t) ? 'move' : /旁白|配音|合成|字幕|音樂/.test(t) ? 'mix' : /生圖|畫|圖片|封面/.test(t) ? 'draw' : /修正|腳本|題目|查資料/.test(t) ? 'script' : '';
@@ -32,7 +32,7 @@ const LV = (() => {
     return out.sort((a, b) => a.s - b.s);
   }
   function onFactory(t) {
-    let d = null; try { d = t && JSON.parse(t); } catch (e) { } ok = !!(d && d.now && d.at); if (ok) { F = d; OF.setJobs(jobs()); const j = cur_, n = (F.reports || []).filter(r => r.day === F.at.slice(0, 10) && r.state !== 'bad').length; mood = j ? `工廠：${OF.job(nowMin())?.say?.replace(/^在/, '正在') || '正在做' + j.n}` : n ? `工廠：今天做完 ${n} 件事，現在休息中` : '工廠：現在沒有工作'; if (only) mood = ''; } else mood = F ? mood : '連不到家裡的電腦，先照平常的時間演'; foot();
+    let d = null; try { d = t && JSON.parse(t); } catch (e) { } ok = !!(d && d.now && d.at); if (ok) { F = d; OF.fac = true; OF.setJobs(jobs()); if (live && !only) { const m = nowMin(), q = OF.job(m); if (q && m - q.j.s > 4 && MP.PEOPLE.some(o => OF.extra(o.k, m) && !o.car && o.lot !== 'hq' && !(o.trip && o.nextLot === 'hq'))) MP.reset(m); } /* 打開時早就在加班的人，直接在公司 */ const j = cur_, n = (F.reports || []).filter(r => r.day === F.at.slice(0, 10) && r.state !== 'bad').length; mood = j ? `工廠：${OF.job(nowMin())?.say?.replace(/^在/, '正在') || '正在做' + j.n}` : n ? `工廠：今天做完 ${n} 件事，現在休息中` : '工廠：現在沒有工作'; if (only) mood = ''; } else mood = F ? mood : '連不到家裡的電腦，先照平常的時間演'; foot();
   }
   let ask = 0; function poll(t) { if (!app || document.hidden || t < ask) return; ask = t + (cur_ ? 20000 : 45000); try { app.factory(); } catch (e) { } }
   /* ---- 名單下面的設定 ---- */

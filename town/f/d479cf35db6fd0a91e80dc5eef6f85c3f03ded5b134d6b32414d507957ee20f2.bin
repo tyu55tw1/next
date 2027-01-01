@@ -18,7 +18,7 @@ const HM = (() => {
     sleep: [[0, 'bed', '在睡覺'], [390, 'wake', '剛起床，伸個懶腰'], [397, 'brush', '在刷牙'], [404, 'wash', '在洗臉'], [410, 'robe', '在換衣服'], [418, 'cook', '在做早餐'], [437, 'eat', '在吃早餐'], [460, 'drink', '在喝花草茶'], [468, 'laun', '在洗衣服'], [484, 'hob', '在幫吉他調音'], [620, 'hob', HOB.sleep], [700, 'cook', '在煮午餐'], [730, 'eat', '在吃午餐'], [756, 'sweep', '在掃地'], [775, 'sofa', '在滑手機'], [800, 'hob', '坐在壁爐旁邊錄吉他'], [1000, 'hob', HOB.sleep], [1075, 'cook', '在煮晚餐'], [1103, 'eat', '在吃晚餐'], [1130, 'tv', '在看電視'], [1175, 'hob', '在彈搖籃曲'], [1240, 'drink', '在喝熱牛奶'], [1250, 'brush', '在刷牙'], [1257, 'wash', '在洗臉'], [1264, 'robe', '在換睡衣'], [1270, 'bed', '在睡覺']] };
   function plan(w) {                     // 一天在家做的事（人不在家時就看不到）
     if (OWN[w]) return OWN[w];
-    const early = !off || OF.duty(w, MP.first(w)), key = w + off + early; if (PL[key]) return PL[key];
+    const early = !off || OF.sched(w, MP.first(w)), key = w + off + early; if (PL[key]) return PL[key];
     const j = Math.round(hs(w, 5) * 14), a = off && !early ? 478 + j * 2 : 402 + j, n = (w === 'ghost' ? 1378 : 1352) + j;
     const P = [[0, 'bed', '在睡覺'], [a, 'wake', '剛起床，伸個懶腰'], [a + 7, 'brush', '在刷牙'], [a + 14, 'wash', '在洗臉'], [a + 20, 'robe', '在換衣服'], [a + 27, 'cook', '在做早餐'], [a + 46, 'eat', '在吃早餐'], [a + 66, 'sofa', '在滑手機'],
       [560 + j, 'sweep', '在掃地'], [582 + j, 'laun', '在洗衣服'], [597 + j, 'hob', HOB[w]], [680 + j, 'cook', '在煮午餐'], [712 + j, 'eat', '在吃午餐'], [740 + j, 'tv', '在看電視'], [800 + j, 'hob', HOB[w]], [872 + j, 'drink', '在喝水'], [880 + j, 'sofa', '在滑手機'], [930 + j, 'hob', HOB[w]], [1005 + j, 'sofa', '在休息滑手機'],

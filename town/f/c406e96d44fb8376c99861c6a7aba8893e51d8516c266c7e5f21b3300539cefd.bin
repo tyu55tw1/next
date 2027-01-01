@@ -28,7 +28,9 @@ const OF = (() => {
   const COME = { review: 531, kepu: 533, gemini: 535, eng: 537, muse: 538, upload: 540, comments: 541, ghost: 543, data: 545, boss: 566, claude: 546 }, GO = { boss: 1030, comments: 1081, data: 1083, muse: 1085, kepu: 1086, ghost: 1088, review: 1090, eng: 1096, upload: 1093, gemini: 1099, claude: 1090 };
   const LUNCH = ['t0', 't1', 't2', 't3', 'w0', 'w3'], EAT = ['kepu', 'gemini', 'comments', 'data', 'ghost', 'muse'], MEET = { claude: 'mp', data: 'mn0', kepu: 'mn1', ghost: 'mn2', review: 'ms0', upload: 'ms1', gemini: 'ms2' };
   const CREW = Object.keys(SEAT).map(k => ({ k, at: null, path: null, i: 0, p: [0, 0], d: 0, dist: 0, act: 'type', hold: 0, seed: k.length * 1.7 + k.charCodeAt(0) % 7, al: 0 }));
-  const duty = (k, m) => { if (api.over) { const j = job(m); if (j && (j.who === k || j.j.k === k || j.prev === k && m - j.t < 6)) return true; } if (off) { if (!['kepu', 'ghost', 'gemini', 'review', 'upload'].includes(k)) return false; return m >= COME[k] && m < 740 + COME[k] % 9; } return m >= COME[k] && m < GO[k]; };
+  const duty = (k, m) => (api.over || api.fac && live) && extra(k, m) || sched(k, m);      // 排班＋工廠有工作時加班
+  const extra = (k, m) => { const j = job(m); if (j && (j.who === k || j.j.k === k || j.prev === k && m - j.t < 6)) return true; return false; };
+  const sched = (k, m) => { if (off) { if (!['kepu', 'ghost', 'gemini', 'review', 'upload'].includes(k)) return false; return m >= COME[k] && m < 740 + COME[k] % 9; } return m >= COME[k] && m < GO[k]; };
   // 現在該在哪、做什麼、說明
   function plan(c, m) {
     const k = c.k, j = job(m), seat = 's_' + k;
@@ -58,7 +60,7 @@ const OF = (() => {
     if (Math.abs(m - lastM) > 20) reset(m); lastM = m;
     for (const c of CREW) {
       const on = duty(c.k, m);
-      if (c.at === null && !c.path) { if (!on || WK.some(z => z.key === c.k + 0)) continue; c.at = 'lift'; c.p = N.lift.slice(); c.al = 1; }
+      if (c.at === null && !c.path) { if (!on) continue; const z = WK.find(z => z.k === c.k); if (z) { if (z.key === c.k + 1) { z.key = c.k + 0; z.P = z.P.slice().reverse(); z.s = z.L - z.s; } continue; } c.at = 'lift'; c.p = N.lift.slice(); c.al = 1; }
       if (!c.path) {
         if (!on) { if (c.at !== 'lift') go(c, 'lift'); else { c.at = null; const P = OW[ROAD[c.k]]; WK.push({ key: c.k + 1, k: c.k, P: P.slice().reverse(), s: 0, L: plen(P), d: 0, p: P[P.length - 1] }); continue; } c.txt = '下班了，準備回家'; }
         else { if (m > (c.next || 0) && !c.rand) dice(c, m); if (c.rand && m >= c.rand.e) c.rand = null; const w = plan(c, m); if (w[0] !== c.at) { if (!taken(w[0], c) || w[0][0] === 's') { go(c, w[0]); c.txt = c.at === 'lift' ? '剛到公司' : w[2].startsWith('在') ? '走過去，' + w[2].slice(1) : w[2]; c.pend = w; } } else { c.act = w[1]; c.txt = w[2]; } }
@@ -79,8 +81,8 @@ const OF = (() => {
   const OW = { S: [[-16, -5.9], [7.6, -5.9], [7.6, -3.3], [12, -1.2], [12, 5.8]], B: [[21.2, -6.3], [14.1, -6.3], [14, -3.4], [12.6, -1.2], [12.6, 5.8]], E: [[44, -6.3], [14.3, -6.3], [14.2, -3.4], [12.4, -1.2], [12.4, 5.8]], P: [[30.35, -2.3], [27, -2.2], [27, -3.95], [14, -3.95], [12.8, -1.2], [12.8, 5.8]] }, ROAD = { review: 'B', kepu: 'S', gemini: 'E', eng: 'S', muse: 'B', upload: 'B', comments: 'S', ghost: 'E', data: 'B', boss: 'E', claude: 'P' };
   const plen = P => { let s = 0; for (let i = 1; i < P.length; i++) s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return s; };
   function outside(dt, m) {
-    for (const c of CREW) { const k = c.k, P = OW[ROAD[k]], T = plen(P) / 1.25 * rate, a = COME[k], w = off && !duty(k, a + 1); if (w) continue;
-      for (const [t0, back] of [[a - T, 0]]) { const key = k + back; if (m >= t0 && m < t0 + T && !WK.some(z => z.key === key)) WK.push({ key, k, P: back ? P.slice().reverse() : P, s: (m - t0) / T * plen(P), L: plen(P), d: 0, p: P[0] }); } }
+    for (const c of CREW) { const k = c.k, P = OW[ROAD[k]], T = plen(P) / 1.25 * rate, a = COME[k], w = off && !sched(k, a + 1); if (w || c.at !== null || c.path) continue;
+      for (const [t0, back] of [[a - T, 0]]) { const key = k + back; if (m >= t0 && m < t0 + T && !WK.some(z => z.k === k)) WK.push({ key, k, P: back ? P.slice().reverse() : P, s: (m - t0) / T * plen(P), L: plen(P), d: 0, p: P[0] }); } }
     for (let i = WK.length; i--;) { const w = WK[i]; w.s += 1.25 * dt; if (w.s >= w.L) { WK.splice(i, 1); continue; } let s = w.s; for (let j = 1; j < w.P.length; j++) { const A = w.P[j - 1], B = w.P[j], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (s <= l) { w.p = [mix(A[0], B[0], s / l), mix(A[1], B[1], s / l)]; w.d = d4(B[0] - A[0], B[1] - A[1]); break; } s -= l; } }
     const inn = ownCarIn(m); if (inn && ocar.s === 'gone' && clearW(15, 80)) ocar = { s: 'back', t: 0 }; if (!inn && ocar.s === 'park' && !off && clearW(18, 52)) ocar = { s: 'go', t: 0 };
     if (ocar.s === 'back' && (ocar.t += dt / 12) >= 1) ocar = { s: 'park', t: 0 }; if (ocar.s === 'go' && (ocar.t += dt / 9) >= 1) ocar = { s: 'gone', t: 0 };
@@ -120,5 +122,5 @@ const OF = (() => {
   }
   function pick(q) { let best = null, bd = 1e9; for (const c of CREW) { if (c.at === null && !c.path) continue; const s = scr([c.p[0], c.p[1], Z + (c.path || !SITS.has(c.act) ? .9 : .75)]), a = Math.abs(q[0] - s[0]), b = Math.abs(q[1] - s[1]); if (a < .42 && b < .85 && a + b < bd) { bd = a + b; best = c; } } return best; }
   const status = () => { const j = job(min); if (scene === 'tw') return CREW.some(c => c.at !== null || c.path) ? `公司裡有 ${CREW.filter(c => c.at !== null || c.path).length} 個人，點大樓看裡面` : '公司沒有人'; if (j) return `${NAME[j.who]}${j.say}`; const n = CREW.filter(c => c.at !== null || c.path).length; return n ? `辦公室有 ${n} 個人` : '大家都下班了'; };
-  return Object.assign(api, { live: false, ownCar, step, reset, lights, draw, pick, status, NAME, CREW, N, E, SP, route, job, setJobs: j => { JOBS = j; }, WK, get car() { return ocar; }, duty, LV, SITS });
+  return Object.assign(api, { live: false, ownCar, step, reset, lights, draw, pick, status, NAME, CREW, N, E, SP, route, job, setJobs: j => { JOBS = j; }, WK, get car() { return ocar; }, duty, sched, extra, LV, SITS });
 })();
